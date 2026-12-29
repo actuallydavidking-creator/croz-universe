@@ -16,7 +16,7 @@ export interface FormSpec {
   /** for restoring an open form after the page is updated */
   re?: { kind: string; id?: ID }
 }
-export interface ConfirmSpec { title: string; text: string; action: string; danger?: boolean; option?: string; done: (r: { ok: boolean; option: boolean }) => void }
+export interface ConfirmSpec { title: string; text: string; action: string; danger?: boolean; cancel?: string; option?: string; done: (r: { ok: boolean; option: boolean }) => void }
 export interface Party { id: number; text: string; unlock?: string }
 interface Bus { toasts: Toast[]; forms: FormSpec[]; confirm: ConfirmSpec | null; search: boolean; party: Party | null; lightbox: { images: { src: string; title: string }[]; at: number } | null }
 

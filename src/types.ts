@@ -42,6 +42,7 @@ export interface Settings extends Base {
   notifyOverdue: boolean; notifyToday: boolean; notifyUpcoming: boolean; notifyMeetings: boolean; notifyJournal: boolean; upcomingDays: number
   dismissed: string[]; widgets: Widget[]
   buddy: string; buddyImage: string; buddyName: string
+  driveAuto: boolean; driveAt: number; driveDay: string
   internStart: string; internEnd: string; internHours: number; supervisor: string
   companionOn: boolean; celebrate: boolean; unlocked: string[]
 }
@@ -80,6 +81,6 @@ export const DEFAULTS: { [K in Kind]: D<Kinds[K]> } = {
   settings: {
     onboarded: false, name: '', role: '', company: '', avatar: '', theme: 'dark', dateFormat: 'D MMM YYYY', weekStart: 1, compact: false, reduceMotion: false,
     notifyOverdue: true, notifyToday: true, notifyUpcoming: true, notifyMeetings: true, notifyJournal: true, upcomingDays: 3,
-    dismissed: [], widgets: Object.keys(WIDGETS).map(id => ({ id, on: true })), buddy: 'mascot', buddyImage: '', buddyName: '', internStart: '', internEnd: '', internHours: 0, supervisor: '', companionOn: true, celebrate: true, unlocked: ['blot'],
+    dismissed: [], widgets: Object.keys(WIDGETS).map(id => ({ id, on: true })), buddy: 'mascot', buddyImage: '', buddyName: '', driveAuto: false, driveAt: 0, driveDay: '', internStart: '', internEnd: '', internHours: 0, supervisor: '', companionOn: true, celebrate: true, unlocked: ['blot'],
   },
 }

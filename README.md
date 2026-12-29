@@ -14,3 +14,7 @@ Your personal creative workspace. React, TypeScript and Vite; the only runtime l
 - `src/assets/` holds the logo (four shades, one per theme plus one for reports) and the mascot.
 
 Run locally, your work is saved in the browser's IndexedDB. Export a backup from Settings now and then.
+
+## Google Drive
+
+Current work stays in the app. Settings can save full backups to Google Drive, and a project's menu can store that project there and remove it from the app. This only works on the claude.ai page, through the owner's own Google Drive connector; `src/config.ts` names the connector and folder. No key or token is in this code.

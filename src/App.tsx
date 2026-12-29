@@ -7,10 +7,11 @@ import { sampleData } from './store/seed'
 import { cx, isDone, today } from './lib/util'
 import { Button, Dialog, IconBtn, Img, Item, Menu } from './ui/kit'
 import { edit, FormDialog } from './ui/forms'
-import { getBus, go, setBus, useBus, useRoute, type ConfirmSpec } from './ui/bus'
+import { getBus, go, setBus, toast, useBus, useRoute, type ConfirmSpec } from './ui/bus'
 import { reminders } from './ui/reminders'
 import Buddy from './ui/Buddy'
 import { Logo } from './ui/Logo'
+import { dailyBackup } from './store/drive'
 import { left } from './views/Focus'
 import { CRITTERS } from './ui/critters-data'
 import Search from './ui/Search'
@@ -55,6 +56,7 @@ export default function App() {
     const leave = (e: BeforeUnloadEvent) => { if (hasUnsaved()) e.preventDefault() }
     addEventListener('keydown', k); addEventListener('beforeunload', leave); return () => { removeEventListener('keydown', k); removeEventListener('beforeunload', leave) }
   }, [s.phase, st.onboarded])
+  useEffect(() => { if (s.phase !== 'ready' || !s.sure || !st.driveAuto) return; const t = setTimeout(() => dailyBackup().then(r => { if (r) toast(r.missing ? 'Daily backup saved to Drive, but some images could not be included' : 'Daily backup saved to Drive', r.missing ? 'bad' : 'ok') }, e => toast(`Daily backup didn’t run. ${e.message}`, 'bad')), 6000); return () => clearTimeout(t) }, [s.phase, s.sure, st.driveAuto])
   if (s.phase === 'loading') return <div className="splash" role="status"><Logo theme={st.theme} size={84} /><p>Opening your workspace</p></div>
   if (s.phase === 'unavailable') return <div className="splash"><Logo theme={st.theme} /><h1>Your saved workspace can’t be reached</h1><p>Nothing is lost. Check that you’re signed in and online, then try again. You can also work in this browser only. That is a separate workspace and won’t sync.</p><div className="row wrap"><Button kind="main" onClick={() => boot()}>Try again</Button><Button onClick={() => boot(true)}>Use this browser only</Button></div></div>
   if (!st.onboarded) return s.sure ? <><Welcome /><Floating /></> : <div className="splash" role="status"><Logo theme={st.theme} /><p>Checking for your saved work</p></div>
@@ -99,7 +101,7 @@ function Floating() {
 }
 function Confirm({ c }: { c: ConfirmSpec }) {
   const [opt, setOpt] = useState(false), end = (ok: boolean) => { setBus({ confirm: null }); c.done({ ok, option: opt }) }
-  return <Dialog title={c.title} className="confirm" onClose={() => end(false)} foot={<><span className="grow" /><Button data-first onClick={() => end(false)}>Cancel</Button><Button kind={c.danger ? 'danger' : 'main'} onClick={() => end(true)}>{c.action}</Button></>}><p>{c.text}</p>{c.option && <label className="opt"><input type="checkbox" checked={opt} onChange={e => setOpt(e.target.checked)} />{c.option}</label>}</Dialog>
+  return <Dialog title={c.title} className="confirm" onClose={() => end(false)} foot={<><span className="grow" /><Button data-first onClick={() => end(false)}>{c.cancel || 'Cancel'}</Button><Button kind={c.danger ? 'danger' : 'main'} onClick={() => end(true)}>{c.action}</Button></>}><p>{c.text}</p>{c.option && <label className="opt"><input type="checkbox" checked={opt} onChange={e => setOpt(e.target.checked)} />{c.option}</label>}</Dialog>
 }
 function Lightbox() {
   const { images, at } = useBus().lightbox!, i = images[at], to = (n: number) => setBus({ lightbox: { images, at: (n + images.length) % images.length } })
