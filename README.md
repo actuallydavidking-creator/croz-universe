@@ -18,3 +18,7 @@ Run locally, your work is saved in the browser's IndexedDB. Export a backup from
 ## Google Drive
 
 Current work stays in the app. Settings can save full backups to Google Drive, and a project's menu can store that project there and remove it from the app. This only works on the claude.ai page, through the owner's own Google Drive connector; `src/config.ts` names the connector and folder. No key or token is in this code.
+
+## Website
+
+Every push to `main` builds the app onto the `gh-pages` branch, which GitHub Pages serves. Visitors get their own empty workspace, saved in their browser.
