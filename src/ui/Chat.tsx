@@ -41,7 +41,7 @@ export default function Chat() {
   const Face = () => <span className="face">{camel ? <img src={face} alt="" /> : p.buddy === 'custom' ? <img src={imgSrc(p.buddyImage)} alt="" /> : <Buddy id={p.buddy} size={30} />}</span>
   return <div className={cx('chat', open && 'open')}>
     {open && <section className="chat-box" aria-label={`Chat with ${name}`} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}>
-      {p.companionOn && <div className={cx('perch', pose)}>{camel ? <Camel pose={pose} /> : <Buddy id={p.buddy} image={p.buddyImage} mood={busy ? 'happy' : last?.a?.found ? 'cheer' : 'happy'} size={112} />}</div>}
+      {p.companionOn && <div className={cx('perch', pose)}>{camel ? <Camel pose={pose} /> : <Buddy id={p.buddy} image={p.buddyImage} mood={busy ? 'happy' : last?.a?.found ? 'cheer' : 'happy'} size={78} />}</div>}
       <div className="chat-in"><header><Face /><div><b>{name}</b><small>{busy ? (ai ? 'Lagi mikir…' : 'Lagi nyari…') : 'Siap bantu kamu'}</small></div>{geminiHere() && gem.key && <button className="ai-switch" aria-pressed={gem.on} disabled={busy} onClick={() => setGemini({ on: !gem.on })}><Sparkles size={14} />Gemini</button>}<IconBtn label="Close chat" onClick={close}><X size={18} /></IconBtn></header>
         <div className="log" ref={log} role="log" aria-live="polite" tabIndex={0} aria-label="Messages"><div className="msg"><Face /><p>{HELLO}</p></div>{!lines.length && <div className="chips">{STARTERS.map(c => <button key={c} onClick={() => ask(c, true)}>{c}</button>)}</div>}
           {lines.map(l => l.me ? <div key={l.id} className="msg me"><p>{l.text}</p></div> : <div key={l.id} className="msg"><Face /><div>{l.a?.note && <small className="why">{l.a.note}</small>}<p>{l.text}</p>{l.a?.ai && <small className="by">Dijawab oleh AI (Gemini), bisa salah</small>}
@@ -50,5 +50,5 @@ export default function Chat() {
           {busy && <div className="msg"><Face /><p className="dots" aria-label="Typing"><i /><i /><i /></p></div>}</div>
         <small className="note">{ai ? 'Pertanyaan dan data terkait dikirim ke Google' : 'Dijawab otomatis dari data kamu di sini'}</small>
         <form onSubmit={e => { e.preventDefault(); ask(text) }}><input ref={input} value={text} maxLength={600} placeholder="Tulis pesan" aria-label="Message" autoComplete="off" onChange={e => setText(e.target.value)} /><button aria-label="Send" disabled={!text.trim() || busy}><ArrowUp size={20} /></button></form></div></section>}
-    <button ref={fab} className="fab" aria-label={open ? 'Close chat' : `Chat with ${name}`} aria-expanded={open} onClick={() => setOpen(!open)}>{!open && camel && p.companionOn && <span className="hi"><Camel pose="peek" scale={.42} /></span>}<span className="disc">{open ? <X size={24} /> : <MessageCircle size={25} />}</span></button></div>
+    <button ref={fab} className="fab" aria-label={open ? 'Close chat' : `Chat with ${name}`} aria-expanded={open} onClick={() => setOpen(!open)}>{!open && camel && p.companionOn && <span className="hi"><Camel pose="peek" scale={.62} /></span>}<span className="disc">{open ? <X size={24} /> : <MessageCircle size={25} />}</span></button></div>
 }

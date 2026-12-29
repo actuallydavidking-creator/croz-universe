@@ -23,11 +23,11 @@ import waveM from '../assets/camel/wave-mask.webp'
 /* Each pose is the supplied drawing split in four: the picture without irises, the irises, the shape they may show in, and
    closed lids. `line` is how far down the picture the edge it rests on sits, `eyes` the box around both eyes, all in percent. */
 const P = {
-  lean: { src: [lean, leanI, leanM, leanL], w: 210, ratio: .891, line: 96.017, eyes: [39.355, 42.216, 45.161, 19.334], dx: 1.857, dy: 2.622 },
-  peek: { src: [peek, peekI, peekM, peekL], w: 210, ratio: .6912, line: 88.153, eyes: [39.394, 54.478, 45.132, 24.907], dx: 1.857, dy: 2.622 },
-  lie: { src: [lie, lieI, lieM, lieL], w: 296, ratio: .6434, line: 97.286, eyes: [46.984, 44.819, 31.164, 16.53], dx: 2.207, dy: 3.483 },
-  stand: { src: [stand, standI, standM, standL], w: 172, ratio: 1.043, line: 99.187, eyes: [43.065, 33.914, 42.399, 15.505], dx: 1.857, dy: 2.622 },
-  wave: { src: [wave, waveI, waveM, waveL], w: 176, ratio: 1.1697, line: 76.049, eyes: [34.151, 33.042, 42.263, 11.772], dx: 2.097, dy: 3.465 },
+  lean: { src: [lean, leanI, leanM, leanL], w: 136, ratio: .891, line: 96.017, eyes: [39.355, 42.216, 45.161, 19.334], dx: 1.857, dy: 2.622 },
+  peek: { src: [peek, peekI, peekM, peekL], w: 136, ratio: .6912, line: 88.153, eyes: [39.394, 54.478, 45.132, 24.907], dx: 1.857, dy: 2.622 },
+  lie: { src: [lie, lieI, lieM, lieL], w: 176, ratio: .6434, line: 97.286, eyes: [46.984, 44.819, 31.164, 16.53], dx: 2.207, dy: 3.483 },
+  stand: { src: [stand, standI, standM, standL], w: 108, ratio: 1.043, line: 99.187, eyes: [43.065, 33.914, 42.399, 15.505], dx: 1.857, dy: 2.622 },
+  wave: { src: [wave, waveI, waveM, waveL], w: 112, ratio: 1.1697, line: 76.049, eyes: [34.151, 33.042, 42.263, 11.772], dx: 2.097, dy: 3.465 },
 }
 export type Perch = keyof typeof P
 /** Camel, sitting on whatever edge this is placed at. Her eyes follow the pointer, and wander when it's still. */
