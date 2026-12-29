@@ -8,18 +8,18 @@ import { go, setBus } from './bus'
 
 const TYPES = ['Tasks', 'Projects', 'Briefs', 'Journal', 'Meetings', 'Assets', 'Archive', 'Ideas'] as const
 const ICON = { Tasks: CheckSquare, Projects: FolderKanban, Briefs: FileText, Journal: BookOpen, Meetings: Users, Assets: Images, Archive: Trophy, Ideas: Lightbulb }
-interface Hit { id: string; type: (typeof TYPES)[number]; title: string; sub: string; text: string; at: number; open: () => void }
-function index(s: State): Hit[] {
+export interface Hit { id: string; pid: string; type: (typeof TYPES)[number]; title: string; sub: string; text: string; at: number; open: () => void }
+export function index(s: State): Hit[] {
   const pn = (id: string) => s.data.project[id]?.name || '', f = s.settings.dateFormat, j = (...x: any[]) => x.flat().filter(Boolean).join('  ')
   return [
-    ...list(s, 'task').map(t => ({ id: t.id, type: 'Tasks' as const, title: t.title, sub: j(t.status, pn(t.projectId)), text: j(t.description, t.notes, t.tags, t.checklist.map(c => c.text)), at: t.updated, open: () => edit('task', t) })),
-    ...list(s, 'project').map(p => ({ id: p.id, type: 'Projects' as const, title: p.name, sub: j(p.client, p.archived ? 'Archived' : p.status), text: j(p.description, p.notes, p.tags, p.category, p.deliverables.map(d => d.text), p.revisions.map(r => r.description), p.feedback.map(r => r.text)), at: p.updated, open: () => go('project-' + p.id) })),
-    ...list(s, 'brief').map(b => ({ id: b.id, type: 'Briefs' as const, title: b.title, sub: pn(b.projectId), text: j(b.objective, b.audience, b.direction, b.visualRefs, b.content, b.dimensions, b.typography, b.deliverables, b.instructions, b.custom.map(c => c.label + ' ' + c.value)), at: b.updated, open: () => go('brief-' + b.id) })),
-    ...list(s, 'journal').map(x => ({ id: x.id, type: 'Journal' as const, title: 'Journal, ' + fmt(x.date, f), sub: pn(x.projectId), text: j(x.did, x.learned, x.challenges, x.improve, x.tomorrow, x.notes), at: x.updated, open: () => edit('journal', x) })),
-    ...list(s, 'meeting').map(m => ({ id: m.id, type: 'Meetings' as const, title: m.title, sub: fmt(m.date, f), text: j(m.agenda, m.discussion, m.feedback, m.decisions, m.participants, m.actions.map(a => a.text)), at: m.updated, open: () => go('meetings-' + m.id) })),
-    ...list(s, 'asset').map(a => ({ id: a.id, type: 'Assets' as const, title: a.title, sub: a.category, text: j(a.description, a.notes, a.tags, a.url), at: a.updated, open: () => edit('asset', a) })),
-    ...list(s, 'work').map(w => ({ id: w.id, type: 'Archive' as const, title: w.title, sub: w.category, text: j(w.description, w.process, w.tools, w.contribution, w.outcome, w.reflection, w.tags), at: w.updated, open: () => edit('work', w) })),
-    ...list(s, 'idea').map(i => ({ id: i.id, type: 'Ideas' as const, title: i.text, sub: i.type, text: j(i.notes, i.tags), at: i.updated, open: () => edit('idea', i) })),
+    ...list(s, 'task').map(t => ({ id: t.id, pid: t.projectId, type: 'Tasks' as const, title: t.title, sub: j(t.status, pn(t.projectId)), text: j(t.description, t.notes, t.tags, t.checklist.map(c => c.text)), at: t.updated, open: () => edit('task', t) })),
+    ...list(s, 'project').map(p => ({ id: p.id, pid: p.id, type: 'Projects' as const, title: p.name, sub: j(p.client, p.archived ? 'Archived' : p.status), text: j(p.description, p.notes, p.tags, p.category, p.deliverables.map(d => d.text), p.revisions.map(r => r.description), p.feedback.map(r => r.text)), at: p.updated, open: () => go('project-' + p.id) })),
+    ...list(s, 'brief').map(b => ({ id: b.id, pid: b.projectId, type: 'Briefs' as const, title: b.title, sub: pn(b.projectId), text: j(b.objective, b.audience, b.direction, b.visualRefs, b.content, b.dimensions, b.typography, b.deliverables, b.instructions, b.custom.map(c => c.label + ' ' + c.value)), at: b.updated, open: () => go('brief-' + b.id) })),
+    ...list(s, 'journal').map(x => ({ id: x.id, pid: x.projectId, type: 'Journal' as const, title: 'Journal, ' + fmt(x.date, f), sub: pn(x.projectId), text: j(x.did, x.learned, x.challenges, x.improve, x.tomorrow, x.notes), at: x.updated, open: () => edit('journal', x) })),
+    ...list(s, 'meeting').map(m => ({ id: m.id, pid: m.projectId, type: 'Meetings' as const, title: m.title, sub: fmt(m.date, f), text: j(m.agenda, m.discussion, m.feedback, m.decisions, m.participants, m.actions.map(a => a.text)), at: m.updated, open: () => go('meetings-' + m.id) })),
+    ...list(s, 'asset').map(a => ({ id: a.id, pid: a.projectId, type: 'Assets' as const, title: a.title, sub: a.category, text: j(a.description, a.notes, a.tags, a.url), at: a.updated, open: () => edit('asset', a) })),
+    ...list(s, 'work').map(w => ({ id: w.id, pid: '', type: 'Archive' as const, title: w.title, sub: w.category, text: j(w.description, w.process, w.tools, w.contribution, w.outcome, w.reflection, w.tags), at: w.updated, open: () => edit('work', w) })),
+    ...list(s, 'idea').map(i => ({ id: i.id, pid: '', type: 'Ideas' as const, title: i.text, sub: i.type, text: j(i.notes, i.tags), at: i.updated, open: () => edit('idea', i) })),
   ]
 }
 export default function Search() {

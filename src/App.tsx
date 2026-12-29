@@ -11,6 +11,7 @@ import { getBus, go, setBus, toast, useBus, useRoute, type ConfirmSpec } from '.
 import { reminders } from './ui/reminders'
 import Buddy from './ui/Buddy'
 import { Logo } from './ui/Logo'
+import Chat from './ui/Chat'
 import { dailyBackup } from './store/drive'
 import { account, googleReady, loadGoogle } from './store/google'
 import { startSync, syncNow, useSync } from './store/sync'
@@ -71,7 +72,7 @@ export default function App() {
     <aside><div className="brand"><Logo theme={st.theme} /><span>{APP_NAME}</span><IconBtn className="only-narrow" label="Close menu" onClick={() => setNav(false)}><X size={19} /></IconBtn></div><nav aria-label="Main">{NAV.map(([id, l, I]) => <button key={id} aria-current={cur === id ? 'page' : undefined} aria-label={l} data-tip={slim ? l : undefined} onClick={() => { go(id); setNav(false) }}><I size={18} /><span>{l}</span></button>)}</nav>{st.theme === 'inkwild' && !slim && <Hills />}<button className="slim-btn" aria-label={slim ? 'Expand sidebar' : 'Collapse sidebar'} onClick={flipSlim}>{slim ? <ChevronsRight size={18} /> : <><ChevronsLeft size={18} /><span>Collapse</span></>}</button></aside>
     {nav && <div className="nav-scrim" onClick={() => setNav(false)} />}
     <div className="stage-area"><Top onNav={() => setNav(true)} />{s.lost && <div className="alert">{s.lost} Reload the page to reconnect.</div>}{s.mode === 'memory' && <div className="alert">This browser is blocking storage, so nothing will be kept after you close the page.</div>}<main id="main" className="scroller" tabIndex={-1} key={page + (PARENT[page] ? route.split('-')[1] : '')}><Page route={route} /></main></div>
-   <Floating /></div>
+   <Chat /><Floating /></div>
 }
 /** Soft colour behind the glass. It stays still, so the blur above it is only painted once. */
 const Aura = () => <div className="aura" aria-hidden="true"><i /><i /><i /></div>

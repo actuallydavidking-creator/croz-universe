@@ -4,7 +4,7 @@ import { imgSrc } from '../store/images'
 import { CRITTERS } from './critters-data'
 import Critter, { type Mood } from './Critter'
 
-export const buddyName = (p: Settings) => p.buddy === 'mascot' ? 'Your mascot' : p.buddy === 'custom' ? p.buddyName || 'Your companion' : CRITTERS.find(c => c.id === p.buddy)?.name || 'Your companion'
+export const buddyName = (p: Settings) => p.buddy === 'mascot' ? 'Camel' : p.buddy === 'custom' ? p.buddyName || 'Your companion' : CRITTERS.find(c => c.id === p.buddy)?.name || 'Your companion'
 /** The chosen companion: the supplied mascot, an uploaded picture, or an Inkwild creature. */
 export default function Buddy({ id, image = '', mood = 'happy', pose = 'idle', size = 110 }: { pose?: Pose; id: string; image?: string; mood?: Mood; size?: number }) {
   const src = id === 'custom' ? imgSrc(image) : id === 'mascot' || !CRITTERS.some(c => c.id === id) ? POSES[pose] : ''

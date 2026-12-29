@@ -39,3 +39,7 @@ Sync files, backups and shared image copies live in `CroZ Universe / _Data aplik
 ## Type
 
 The interface asks for Spotify Mix, which belongs to Spotify and is not included here. It appears only on devices where it is installed. Everyone else sees Albert Sans, which is free to use.
+
+## Chat
+
+`src/ui/assist.ts` answers questions in Indonesian or English using rules over the saved records. It does not call an AI service, and nothing is sent anywhere. `src/ui/Camel.tsx` draws the mascot in layers so her eyes can move and blink.
