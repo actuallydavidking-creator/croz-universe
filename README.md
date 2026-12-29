@@ -35,3 +35,7 @@ Sync files, backups and shared image copies live in `CroZ Universe / _Data aplik
 ## Mascot
 
 `src/ui/moods.ts` picks the mascot's expression from the day's tasks, projects and meetings.
+
+## Type
+
+The interface asks for Spotify Mix, which belongs to Spotify and is not included here. It appears only on devices where it is installed. Everyone else sees Albert Sans, which is free to use.
