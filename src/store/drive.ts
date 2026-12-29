@@ -71,15 +71,16 @@ async function download(id: string): Promise<{ data: string; type: string }> {
   return { data: data.replace(/\s/g, ''), type: blob?.mimeType || r.payload?.mimeType || '' }
 }
 const readText = async (id: string) => new TextDecoder().decode(Uint8Array.from(atob((await download(id)).data), c => c.charCodeAt(0)))
-const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' }
-const imageName = (ref: string) => `image-${ref.slice(6)}.`
+export const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' }
+export const imageName = (ref: string) => `image-${ref.slice(6)}.`
 
 /** Browser storage keeps images inside the records. Here each becomes a reference named after its contents. */
 const named = new Map<string, string>()
-async function lift(x: any, out: Map<string, Blob>): Promise<any> {
+export const refData = new Map<string, string>()
+export async function lift(x: any, out: Map<string, Blob>): Promise<any> {
   if (typeof x === 'string') {
     if (!/^data:image\//.test(x)) return x
-    try { const b = dataUrlToBlob(x); let ref = named.get(x); if (!ref) { ref = 'asset:h' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].slice(0, 20).map(n => n.toString(16).padStart(2, '0')).join(''); named.set(x, ref) } out.set(ref, b); return ref } catch { return x }
+    try { const b = dataUrlToBlob(x); let ref = named.get(x); if (!ref) { ref = 'asset:h' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].slice(0, 20).map(n => n.toString(16).padStart(2, '0')).join(''); named.set(x, ref); refData.set(ref, x) } out.set(ref, b); return ref } catch { return x }
   }
   if (Array.isArray(x)) { const o = []; for (const v of x) o.push(await lift(v, out)); return o }
   if (x && typeof x === 'object') { const o: any = {}; for (const [k, v] of Object.entries(x)) o[k] = await lift(v, out); return o }
@@ -166,4 +167,4 @@ function keepNewer(x: { kind: Kind; rec: Rec }) {
   if (x.kind === 'meeting') rec.actions = cur.actions.map((a: any) => a.taskId ? a : { ...a, taskId: old.actions.find((o: any) => o.id === a.id)?.taskId || '' })
   return { kind: x.kind, rec }
 }
-export const DRIVE_NOTE = () => !isHosted() ? `Copies go to a “${DRIVE_FOLDER}” folder in your Google Drive. ${APP_NAME} can only see files it created there, and never deletes them.` : `Copies go to the “${DRIVE_FOLDER}” folder in the Google Drive connected as “${DRIVE_SERVER}”. ${APP_NAME} never deletes anything there.`
+export const DRIVE_NOTE = () => !isHosted() ? `Copies go to a “${DRIVE_FOLDER}” folder in your Google Drive, along with small “Sync” files that keep your devices in step. Leave those there. ${APP_NAME} can only see files it created there, and never deletes them.` : `Copies go to the “${DRIVE_FOLDER}” folder in the Google Drive connected as “${DRIVE_SERVER}”. ${APP_NAME} never deletes anything there.`

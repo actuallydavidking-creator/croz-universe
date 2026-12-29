@@ -25,3 +25,7 @@ Current work stays in the app. Settings can save full backups to Google Drive, a
 ## Website
 
 Every push to `main` builds the app onto the `gh-pages` branch, which GitHub Pages serves. Visitors get their own empty workspace, saved in their browser.
+
+## Sync
+
+On the website, connecting Google Drive also turns on sync (`src/store/sync.ts`). Each browser writes one `Sync <id>.json` file and reads the others, so devices never overwrite each other's file. Records are merged one by one: the newest edit wins, and a deletion only beats versions that existed when it was made. Running timers stay on their own device.

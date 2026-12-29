@@ -226,3 +226,4 @@ aside nav button{position:relative}aside nav button[aria-current]::before{conten
 .panel>.line-btn+.line-btn,.panel>.note-line+.note-line{margin-top:-8px}
 
 .drive-list>div{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid color-mix(in oklab,var(--ink),transparent 88%)}.drive-list>div>span{flex:1;display:grid}.drive-list b{overflow-wrap:anywhere}@media(max-width:600px){.drive-list>div{flex-wrap:wrap}.drive-list>div>span{flex-basis:100%}}
+.sync.syncing svg{animation:turn 1.1s linear infinite}.sync.synced{color:var(--ok)}.sync-ask{color:var(--warn)}@keyframes turn{to{transform:rotate(1turn)}}@media(max-width:600px){.sync-ask span{display:none}}

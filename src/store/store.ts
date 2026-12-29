@@ -103,6 +103,22 @@ async function write(k: string) {
 export const retryUnsaved = () => { for (const [k, v] of [...dirty]) if (v === 'failed') { dirty.delete(k); flush(k) } }
 export const hasUnsaved = () => dirty.size > 0
 
+/* ---- what sync.ts needs from browser storage ---- */
+export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+export const isDirty = (key: string) => dirty.has(key)
+/** Reads this browser's records again, including other tabs' changes, and returns the sync notes stored beside them. */
+export const reread = () => new Promise<unknown>((ok, no) => backend.start(all => { absorb(all, true); ok(all.find(c => (c.kind as string) === 'sync')?.data) }, m => no(new Error(m))))
+export const keepSync = (v: object) => backend.put('sync' as Kind, 'state', v as Rec)
+export const whenSaved = async () => { for (let i = 0; i < 200 && [...dirty.values()].some(v => v !== 'failed'); i++) await new Promise(r => setTimeout(r, 50)) }
+/** Takes in changes from other devices, unless this one has something newer by now. */
+export function applyRemote(all: { kind: Kind; id: ID; rec: Rec | null; at: number; force?: boolean }[]) {
+  const take = all.filter(c => { const cur = state.data[c.kind][c.id] as Rec | undefined; return c.force || (c.rec ? !cur || cur.updated < c.at : !!cur && cur.updated <= c.at) })
+  if (!take.length) return
+  const look = take.find(c => c.kind === 'settings')?.rec as Settings | undefined
+  if (look) try { localStorage.setItem('croz-theme', look.theme) } catch { /* private browsing */ }
+  put(take)
+}
+
 function put(recs: { kind: Kind; rec: Rec | null; id: ID }[]) {
   const data: any = { ...state.data }
   for (const { kind, rec, id } of recs) { data[kind] = { ...data[kind] }; if (rec) data[kind][id] = rec; else delete data[kind][id] }

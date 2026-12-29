@@ -60,8 +60,15 @@ export async function gList(dir: string, page?: string): Promise<{ files: any[];
   const r = await json(API + query({ q: `'${dir}' in parents and trashed = false`, fields: 'nextPageToken,files(id,name,size,createdTime,webViewLink)', orderBy: 'createdTime desc', pageSize: '200', ...(page ? { pageToken: page } : {}) }))
   return { files: r.files || [], next: r.nextPageToken }
 }
-export async function gUpload(dir: string, name: string, b: Blob): Promise<{ id: string; size: number }> {
-  const start = await ask(UP + '?uploadType=resumable&fields=id,size', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': b.type }, body: JSON.stringify({ name, parents: [dir], mimeType: b.type }) })
+/** The files browsers use to stay in step, one per browser. */
+export async function gSyncFiles(dir: string): Promise<{ id: string; sum: string }[]> {
+  const out: { id: string; sum: string }[] = []; let page: string | undefined
+  do { const r = await json(API + query({ q: `'${dir}' in parents and name contains 'Sync' and trashed = false`, fields: 'nextPageToken,files(id,name,md5Checksum)', pageSize: '200', ...(page ? { pageToken: page } : {}) })); for (const f of r.files || []) if (/^Sync [\w-]+\.json$/.test(f.name)) out.push({ id: f.id, sum: f.md5Checksum || '' }); page = r.nextPageToken } while (page)
+  return out
+}
+/** With `over`, replaces the contents of that file. */
+export async function gUpload(dir: string, name: string, b: Blob, over?: string): Promise<{ id: string; size: number }> {
+  const start = await ask(`${UP}${over ? '/' + encodeURIComponent(over) : ''}?uploadType=resumable&fields=id,size`, { method: over ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': b.type }, body: JSON.stringify(over ? {} : { name, parents: [dir], mimeType: b.type }) })
   const to = start.headers.get('Location'); if (!to?.startsWith('https://www.googleapis.com/')) throw new DriveError('Google Drive didn’t accept the file. Try again.')
   const r = await json(to, { method: 'PUT', body: b }, true); return { id: r.id, size: +r.size }
 }

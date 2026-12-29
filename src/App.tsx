@@ -1,8 +1,8 @@
 import { createElement, useEffect, useState } from 'react'
-import { Archive as IArchive, Bell, BookOpen, CheckSquare, ChevronsLeft, ChevronsRight, Clock, FileText, FolderKanban, Images, LayoutDashboard, Lightbulb, Menu as IMenu, Moon, PawPrint, Play, Plus, Search as ISearch, Settings as ISettings, Square, Sun, TrendingUp, Users, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Archive as IArchive, Bell, BookOpen, CheckSquare, ChevronsLeft, ChevronsRight, Clock, FileText, FolderKanban, Images, LayoutDashboard, Lightbulb, Menu as IMenu, Moon, PawPrint, Play, Plus, Search as ISearch, Settings as ISettings, Square, Sun, TrendingUp, Users, X, ChevronLeft, ChevronRight, CloudAlert, CloudCheck, CloudDownload, CloudUpload, RefreshCw } from 'lucide-react'
 import { APP_NAME, PLAY_THEME_NAME, TAGLINE } from './config'
 import type { Theme } from './types'
-import { boot, bulk, hasUnsaved, focusOf, phaseMs, retryUnsaved, saveSettings, stopFocus, stopTimer, tickFocus, timerOf, useStore } from './store/store'
+import { getState, boot, bulk, hasUnsaved, focusOf, phaseMs, retryUnsaved, saveSettings, stopFocus, stopTimer, tickFocus, timerOf, useStore } from './store/store'
 import { sampleData } from './store/seed'
 import { cx, isDone, today } from './lib/util'
 import { Button, Dialog, IconBtn, Img, Item, Menu } from './ui/kit'
@@ -13,6 +13,8 @@ import Buddy from './ui/Buddy'
 import { Logo } from './ui/Logo'
 import { dailyBackup } from './store/drive'
 import { account, googleReady, loadGoogle } from './store/google'
+import { startSync, syncNow, useSync } from './store/sync'
+import { syncText } from './views/Drive'
 import { isHosted } from './store/backend'
 import { left } from './views/Focus'
 import { CRITTERS } from './ui/critters-data'
@@ -60,6 +62,7 @@ export default function App() {
   }, [s.phase, st.onboarded])
   useEffect(() => { if (s.phase !== 'ready' || !s.sure || !st.driveAuto) return; const t = setTimeout(() => dailyBackup().then(r => { if (r) toast(r.missing ? 'Daily backup saved to Drive, but some images could not be included' : 'Daily backup saved to Drive', r.missing ? 'bad' : 'ok') }, e => toast(`Daily backup didn’t run. ${e.message}`, 'bad')), 6000); return () => clearTimeout(t) }, [s.phase, s.sure, st.driveAuto])
   useEffect(() => { if (!isHosted() && googleReady() && account()) loadGoogle().catch(() => {}) }, [])
+  useEffect(() => { if (s.phase === 'ready') startSync() }, [s.phase])
   if (s.phase === 'loading') return <div className="splash" role="status"><Logo theme={st.theme} size={84} /><p>Opening your workspace</p></div>
   if (s.phase === 'unavailable') return <div className="splash"><Logo theme={st.theme} /><h1>Your saved workspace can’t be reached</h1><p>Nothing is lost. Check that you’re signed in and online, then try again. You can also work in this browser only. That is a separate workspace and won’t sync.</p><div className="row wrap"><Button kind="main" onClick={() => boot()}>Try again</Button><Button onClick={() => boot(true)}>Use this browser only</Button></div></div>
   if (!st.onboarded) return s.sure ? <><Welcome /><Floating /></> : <div className="splash" role="status"><Logo theme={st.theme} /><p>Checking for your saved work</p></div>
@@ -79,7 +82,7 @@ function Top({ onNav }: { onNav: () => void }) {
   const theme = (id: Theme, l: string, I: any) => <Item icon={<I size={16} />} aria-pressed={st.theme === id} onClick={() => saveSettings({ theme: id })}>{l}</Item>
   const TI = st.theme === 'dark' ? Moon : st.theme === 'light' ? Sun : PawPrint
   return <header className="topbar"><IconBtn className="only-narrow" label="Open menu" onClick={onNav}><IMenu size={20} /></IconBtn><button className="find" onClick={() => setBus({ search: true })}><ISearch size={16} /><span>Search everything</span><kbd>/</kbd></button><span className="grow" />
-    {s.unsaved > 0 ? <Button kind="danger" onClick={retryUnsaved}>{s.unsaved} not saved. Retry</Button> : s.saving > 0 && <small className="muted saving" role="status">Saving</small>}
+    <SyncPill />{s.unsaved > 0 ? <Button kind="danger" onClick={retryUnsaved}>{s.unsaved} not saved. Retry</Button> : s.saving > 0 && <small className="muted saving" role="status">Saving</small>}
     {t ? <span className="pill on"><button onClick={() => go('time')} data-tip={t.desc || s.data.task[t.taskId]?.title || s.data.project[t.projectId]?.name || 'Timer running'}>{clock(Date.now() - t.startedAt)}</button><button aria-label="Stop timer and save" onClick={() => stopTimer()}><Square size={13} fill="currentColor" /></button></span> : fo ? <span className="pill on"><button onClick={() => go('time')} data-tip={`${fo.phase === 'work' ? 'Focus' : 'Break'}, round ${fo.round} of ${fo.rounds}`}>{fo.phase === 'work' ? '' : 'Break '}{left(fo.startedAt + phaseMs(fo) - Date.now())}</button><button aria-label="End focus session" onClick={stopFocus}><Square size={13} fill="currentColor" /></button></span> : <IconBtn label="Time tracker" onClick={() => go('time')}><Play size={18} /></IconBtn>}
     <Menu button={p => <Button kind="main" className="new" icon={<Plus size={17} />} aria-label="Create new" {...p}><span>New</span></Button>}><Item icon={<CheckSquare size={16} />} onClick={() => edit('task')}>Task</Item><Item icon={<FolderKanban size={16} />} onClick={() => edit('project', {}, p => go('project-' + p.id))}>Project</Item><Item icon={<FileText size={16} />} onClick={() => newBrief()}>Creative brief</Item><Item icon={<Images size={16} />} onClick={() => edit('asset')}>Asset</Item><Item icon={<BookOpen size={16} />} onClick={() => edit('journal')}>Journal entry</Item><Item icon={<Users size={16} />} onClick={() => edit('meeting', {}, m => go('meetings-' + m.id))}>Meeting</Item><Item icon={<Lightbulb size={16} />} onClick={() => edit('idea')}>Idea</Item><Item icon={<Clock size={16} />} onClick={() => edit('time')}>Time entry</Item></Menu>
     <Menu className="bell" button={p => <IconBtn label={rs.length ? `Reminders, ${rs.length}` : 'Reminders'} {...p}><Bell size={19} />{rs.length > 0 && <i className="badge">{rs.length}</i>}</IconBtn>}><div className="reminders"><div className="row"><h3>Reminders</h3><span className="grow" />{rs.length > 0 && <Button kind="ghost" onClick={() => dismiss(rs.map(r => r.key), st.dismissed)}>Clear for today</Button>}</div>{rs.map(r => <div key={r.key} className={'rem ' + r.tone}><button data-close onClick={r.open}><b>{r.text}</b><small>{r.sub}</small></button><IconBtn label="Dismiss for today" onClick={() => dismiss([r.key], st.dismissed)}><X size={14} /></IconBtn></div>)}{!rs.length && <p className="muted">You’re all caught up.</p>}</div></Menu>
@@ -87,13 +90,22 @@ function Top({ onNav }: { onNav: () => void }) {
     {createElement('claude-share')}
     <button className="avatar" aria-label="Profile and settings" data-tip="Profile and settings" onClick={() => go('preferences')}>{st.avatar ? <Img src={st.avatar} /> : (st.name || 'C')[0].toUpperCase()}</button></header>
 }
+/** Shows at a glance whether work has reached Google Drive. */
+function SyncPill() {
+  const x = useSync(); if (x.state === 'off') return null
+  const I = x.state === 'syncing' ? RefreshCw : x.state === 'synced' ? CloudCheck : x.state === 'pending' ? CloudUpload : CloudAlert
+  const go1 = () => syncNow(true).then(() => toast('Synced with Google Drive'), e => toast(e.message, 'bad'))
+  return x.state === 'click' || x.state === 'error' ? <Button className="sync-ask" icon={<I size={16} />} aria-label={syncText(x)} onClick={go1}><span>{x.state === 'click' ? 'Continue sync' : 'Sync again'}</span></Button> : <IconBtn className={'sync ' + x.state} label={syncText(x)} onClick={go1}><I size={18} /></IconBtn>
+}
 const dismiss = (keys: string[], old: string[]) => saveSettings({ dismissed: [...old.filter(k => k.startsWith(today())), ...keys.map(k => today() + k)] })
 
 function Welcome() {
-  const s = useStore(), [name, setName] = useState('')
+  const s = useStore(), [name, setName] = useState(''), [wait, setWait] = useState(false)
+  useEffect(() => { if (!isHosted() && googleReady()) loadGoogle().catch(() => {}) }, [])
+  const back = async () => { setWait(true); try { if (!await syncNow(true)) toast('No saved work in this Google Drive yet. Pick a way to start below.'); else if (!getState().settings.onboarded) saveSettings({ onboarded: true }) } catch (e: any) { toast(e?.message || 'That didn’t work. Try again.', 'bad') } setWait(false) }
   const start = (sample: boolean) => { if (sample) { const d = sampleData(); const done = d.filter(r => r.kind === 'task' && isDone(r.rec as any)).length; bulk(d); saveSettings({ onboarded: true, name: name.trim(), unlocked: CRITTERS.filter(c => done >= c.at).map(c => c.id) }) } else saveSettings({ onboarded: true, name: name.trim() }); go('overview') }
   const st = s.settings
-  return <div className="welcome"><Aura /><div className="glass"><span className="greeter"><Buddy id={st.buddy} image={st.buddyImage} size={190} /></span><div className="brand"><Logo theme={st.theme} /><span>{APP_NAME}</span></div><h1>{TAGLINE}</h1><p className="lede">Tasks, projects, briefs, references and your internship journal, together on one desk.</p><div className="field"><label htmlFor="w-name">What should we call you?</label><input id="w-name" value={name} maxLength={60} autoComplete="given-name" onChange={e => setName(e.target.value)} /></div><h2>Pick a look</h2><ThemePicker /><div className="row wrap"><Button kind="main" onClick={() => start(true)}>Start with sample projects</Button><Button onClick={() => start(false)}>Start empty</Button></div><p className="muted">Samples can be edited, or removed in one go from Settings.{s.mode === 'cloud' ? ' Your work is saved privately to your account.' : ' Your work is saved in this browser.'}</p></div></div>
+  return <div className="welcome"><Aura /><div className="glass"><span className="greeter"><Buddy id={st.buddy} image={st.buddyImage} size={190} /></span><div className="brand"><Logo theme={st.theme} /><span>{APP_NAME}</span></div><h1>{TAGLINE}</h1><p className="lede">Tasks, projects, briefs, references and your internship journal, together on one desk.</p>{!isHosted() && googleReady() && s.mode === 'local' && <div className="row wrap"><Button icon={<CloudDownload size={16} />} disabled={wait} onClick={back}>{wait ? 'Getting your work…' : 'I already have work in Google Drive'}</Button></div>}<div className="field"><label htmlFor="w-name">What should we call you?</label><input id="w-name" value={name} maxLength={60} autoComplete="given-name" onChange={e => setName(e.target.value)} /></div><h2>Pick a look</h2><ThemePicker /><div className="row wrap"><Button kind="main" onClick={() => start(true)}>Start with sample projects</Button><Button onClick={() => start(false)}>Start empty</Button></div><p className="muted">Samples can be edited, or removed in one go from Settings.{s.mode === 'cloud' ? ' Your work is saved privately to your account.' : ' Your work is saved in this browser.'}</p></div></div>
 }
 
 function Floating() {
