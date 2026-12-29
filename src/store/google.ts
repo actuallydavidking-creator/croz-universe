@@ -1,0 +1,63 @@
+import { GOOGLE_CLIENT_ID } from '../config'
+
+/* Google Drive on the app's own web address. Google's sign-in window gives a short-lived pass that can only reach
+   files this app created. The pass stays in memory: it is never stored, and closing the page forgets it. */
+const SCOPE = 'https://www.googleapis.com/auth/drive.file', API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files'
+export class DriveError extends Error { constructor(m: string, readonly code = '') { super(m) } }
+export const googleReady = () => !!GOOGLE_CLIENT_ID && (location.protocol === 'https:' || location.hostname === 'localhost')
+
+let token = '', until = 0, email = '', script: Promise<void> | null = null
+const subs = new Set<() => void>(), tell = () => subs.forEach(f => f())
+export const onAccount = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+export const account = () => token && Date.now() < until ? email || 'Google Drive' : ''
+const g = () => (window as any).google?.accounts?.oauth2
+/** Loaded ahead of the click, because browsers block a sign-in window that opens too long after one. */
+export const loadGoogle = () => script ||= new Promise<void>((ok, no) => {
+  const s = Object.assign(document.createElement('script'), { src: 'https://accounts.google.com/gsi/client', async: true })
+  s.onload = () => ok(); s.onerror = () => { script = null; s.remove(); no(new DriveError('Google’s sign-in couldn’t load. Check your connection or ad blocker, then try again.')) }
+  document.head.append(s)
+})
+/** Call this first in any action, straight from the person's click. */
+export async function signIn(): Promise<void> {
+  if (token && until - Date.now() > 5 * 6e4) return
+  if (!g()) await loadGoogle()
+  const r = await new Promise<any>((ok, no) => g().initTokenClient({
+    client_id: GOOGLE_CLIENT_ID, scope: SCOPE, callback: ok,
+    error_callback: (e: any) => no(new DriveError(e?.type === 'popup_failed_to_open' ? 'Your browser blocked Google’s sign-in window. Allow pop-ups for this site, then try again.' : 'Google sign-in was closed before it finished. Nothing was saved.')),
+  }).requestAccessToken({ prompt: '' }))
+  if (r.error || !r.access_token) throw new DriveError(r.error === 'access_denied' ? 'Google didn’t give access. Sign in with the account you added as a test user, then choose Continue.' : 'Google sign-in didn’t work. Try again.')
+  if (!g().hasGrantedAllScopes(r, SCOPE)) throw new DriveError('Drive access wasn’t ticked on Google’s screen. Try again and tick it.')
+  token = r.access_token; until = Date.now() + (+r.expires_in || 3600) * 1000; email = ''
+  try { email = (await json('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).user?.emailAddress || '' } catch (e: any) { if (e.code === 'off') { signOut(); throw e } }
+  tell()
+}
+export function signOut() { if (token) g()?.revoke(token, () => {}); token = ''; until = 0; email = ''; tell() }
+
+async function ask(url: string, init: RequestInit = {}, writing = false): Promise<Response> {
+  let r: Response
+  try { r = await fetch(url, { ...init, headers: { ...(init.headers as any), Authorization: 'Bearer ' + token } }) } catch { throw new DriveError(writing ? 'The connection dropped while saving. The file may still have been saved, so check the list before trying again.' : 'Google Drive can’t be reached. Check your connection and try again.') }
+  if (r.ok) return r
+  const e = (await r.json().catch(() => null))?.error, why = String(e?.errors?.[0]?.reason || e?.status || '')
+  if (r.status === 401) { token = ''; tell(); throw new DriveError('Your Google sign-in ran out. Try again to sign in.') }
+  if (/accessNotConfigured|SERVICE_DISABLED/i.test(why)) throw new DriveError('The Google Drive API isn’t turned on for this app yet. Turn it on in Google Cloud, wait a few minutes, then try again.', 'off')
+  if (/storageQuota/i.test(why)) throw new DriveError('Your Google Drive is full. Free some space, then try again.')
+  if (r.status === 429 || /rateLimit/i.test(why)) throw new DriveError('Too many requests to Google Drive. Wait a minute, then try again.')
+  throw new DriveError(writing && r.status >= 500 ? 'Google Drive had a problem. The file may still have been saved, so check the list before trying again.' : `Google Drive refused the request (${r.status}${/^\w+$/.test(why) ? ', ' + why : ''}).`)
+}
+const json = async (url: string, init?: RequestInit, writing?: boolean): Promise<any> => (await ask(url, init, writing)).json()
+const query = (o: Record<string, string>) => '?' + new URLSearchParams(o)
+
+export async function gFolder(name: string): Promise<string> {
+  const r = await json(API + query({ q: `name = '${name}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`, fields: 'files(id)', orderBy: 'createdTime', pageSize: '1' }))
+  return r.files?.[0]?.id || (await json(API + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' }) }, true)).id
+}
+export async function gList(dir: string, page?: string): Promise<{ files: any[]; next?: string }> {
+  const r = await json(API + query({ q: `'${dir}' in parents and trashed = false`, fields: 'nextPageToken,files(id,name,size,createdTime,webViewLink)', orderBy: 'createdTime desc', pageSize: '200', ...(page ? { pageToken: page } : {}) }))
+  return { files: r.files || [], next: r.nextPageToken }
+}
+export async function gUpload(dir: string, name: string, b: Blob): Promise<{ id: string; size: number }> {
+  const start = await ask(UP + '?uploadType=resumable&fields=id,size', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': b.type }, body: JSON.stringify({ name, parents: [dir], mimeType: b.type }) })
+  const to = start.headers.get('Location'); if (!to?.startsWith('https://www.googleapis.com/')) throw new DriveError('Google Drive didn’t accept the file. Try again.')
+  const r = await json(to, { method: 'PUT', body: b }, true); return { id: r.id, size: +r.size }
+}
+export const gDownload = async (id: string) => (await ask(`${API}/${encodeURIComponent(id)}?alt=media`)).blob()

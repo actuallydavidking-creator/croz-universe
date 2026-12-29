@@ -12,11 +12,11 @@ import { BriefDoc, newBrief } from './Briefs'
 import { AssetCard } from './Assets'
 import Handoff from '../ui/Handoff'
 import { saveProjectToDrive } from './Drive'
-import { isHosted } from '../store/backend'
+import { driveHere } from '../store/drive'
 import FeedbackList from '../ui/FeedbackList'
 
 const setArchived = (p: Project, on: boolean) => { patch('project', p.id, { archived: on }); toast(on ? 'Moved to the Archived tab' : 'Project restored') }
-const ProjectMenu = ({ p, after }: { p: Project; after?: () => void }) => <Menu button={b => <IconBtn label="Project actions" {...b}><MoreHorizontal size={18} /></IconBtn>}><Item icon={<Pencil size={15} />} onClick={() => edit('project', p)}>Edit</Item><Item icon={<Copy size={15} />} onClick={() => duplicate('project', p.id)}>Duplicate</Item><Item icon={<Trophy size={15} />} onClick={() => sendToArchive(p.id)}>Send to My archive</Item>{isHosted() && <Item icon={<CloudUpload size={15} />} onClick={() => saveProjectToDrive(p.id, after)}>Save to Google Drive</Item>}<Item icon={p.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />} onClick={() => setArchived(p, !p.archived)}>{p.archived ? 'Restore' : 'Hide from hub'}</Item><hr /><Item danger icon={<Trash2 size={15} />} onClick={() => askDelete('project', p.id, after)}>Delete</Item></Menu>
+const ProjectMenu = ({ p, after }: { p: Project; after?: () => void }) => <Menu button={b => <IconBtn label="Project actions" {...b}><MoreHorizontal size={18} /></IconBtn>}><Item icon={<Pencil size={15} />} onClick={() => edit('project', p)}>Edit</Item><Item icon={<Copy size={15} />} onClick={() => duplicate('project', p.id)}>Duplicate</Item><Item icon={<Trophy size={15} />} onClick={() => sendToArchive(p.id)}>Send to My archive</Item>{driveHere() && <Item icon={<CloudUpload size={15} />} onClick={() => saveProjectToDrive(p.id, after)}>Save to Google Drive</Item>}<Item icon={p.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />} onClick={() => setArchived(p, !p.archived)}>{p.archived ? 'Restore' : 'Hide from hub'}</Item><hr /><Item danger icon={<Trash2 size={15} />} onClick={() => askDelete('project', p.id, after)}>Delete</Item></Menu>
 
 export default function Projects() {
   const s = useStore(), d = useDate(), [q, setQ] = useState(''), [cat, setCat] = useState(''), [st, setSt] = useState(''), [tab, setTab] = useState<'Current' | 'Archived'>('Current')

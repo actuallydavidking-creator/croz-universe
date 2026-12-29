@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { CloudDownload, CloudUpload, ExternalLink } from 'lucide-react'
 import { getState, saveSettings, useStore } from '../store/store'
-import { backupToDrive, DRIVE_NOTE, driveList, freeProject, openFromDrive, projectToDrive, type DriveFile } from '../store/drive'
+import { backupToDrive, driveHere, DRIVE_NOTE, driveList, freeProject, openFromDrive, projectToDrive, type DriveFile } from '../store/drive'
+import { account, loadGoogle, onAccount, signIn, signOut } from '../store/google'
+import { isHosted } from '../store/backend'
 import type { Parsed } from '../store/backup'
 import { ago, plural } from '../lib/util'
 import { Button, Dialog } from '../ui/kit'
@@ -12,13 +14,15 @@ const lost = (n: number) => `${plural(n, 'image')} could not be included`
 const size = (n: number) => n < 1e6 ? `${Math.max(1, Math.round(n / 1000))} KB` : `${(n / 1e6).toFixed(1)} MB`
 
 export default function DrivePanel({ onOpen }: { onOpen: (p: Parsed) => void }) {
-  const s = useStore(), p = s.settings, [busy, setBusy] = useState(''), [found, setFound] = useState<DriveFile[] | null>(null), on = s.mode === 'cloud'
+  const s = useStore(), p = s.settings, [busy, setBusy] = useState(''), [found, setFound] = useState<DriveFile[] | null>(null), on = driveHere() && (s.mode === 'cloud' || !isHosted()), own = on && !isHosted(), [, again] = useReducer((n: number) => n + 1, 0), who = account()
+  useEffect(() => { if (own) { loadGoogle().catch(() => {}); return onAccount(again) } }, [own])
   const run = async (n: string, fn: () => Promise<unknown>) => { setBusy(n); try { await fn() } catch (e: any) { toast(e?.message || 'That didn’t work. Try again.', 'bad') } setBusy('') }
   return <section className="panel"><header><h2>Google Drive</h2></header>
-    {!on ? <p className="muted">Saving to Google Drive works when you open the app from its claude.ai link. Here, export a backup file below instead.</p> : <>
-      <p className="muted">What you’re working on stays in the app. Long-term copies go to Drive. {DRIVE_NOTE}</p>
+    {!on ? <p className="muted">Saving to Google Drive isn’t available in this copy of the app. Export a backup file below instead.</p> : <>
+      <p className="muted">What you’re working on stays in the app. Long-term copies go to Drive. {DRIVE_NOTE()}</p>
+      {own && <div className="row wrap">{who ? <><span>Connected: <b>{who}</b></span><Button kind="ghost" onClick={() => { signOut(); toast('Google Drive disconnected') }}>Disconnect</Button></> : <><Button disabled={!!busy} onClick={() => run('in', async () => { await signIn(); toast('Google Drive connected') })}>{busy === 'in' ? 'Waiting for Google…' : 'Connect Google Drive'}</Button><small className="muted">Google asks again each visit, because sign-in isn’t kept on this device.</small></>}</div>}
       <div className="row wrap"><Button kind="main" icon={<CloudUpload size={16} />} disabled={!!busy} onClick={() => run('save', async () => { const r = await backupToDrive(); toast(r.missing ? `Saved to Drive, but ${lost(r.missing)}` : 'Backup saved to Drive', r.missing ? 'bad' : 'ok') })}>{busy === 'save' ? 'Saving to Drive…' : 'Save backup to Drive'}</Button><Button icon={<CloudDownload size={16} />} disabled={!!busy} onClick={() => run('list', async () => setFound(await driveList()))}>{busy === 'list' ? 'Looking in Drive…' : 'Restore from Drive'}</Button><span className="muted">{p.driveAt ? `Last backup ${ago(p.driveAt)}` : 'No backup yet'}</span></div>
-      <Toggle label="Back up once a day" hint="When you open the app and something has changed" on={p.driveAuto} onChange={driveAuto => saveSettings({ driveAuto, driveDay: '' })} />
+      {!own && <Toggle label="Back up once a day" hint="When you open the app and something has changed" on={p.driveAuto} onChange={driveAuto => saveSettings({ driveAuto, driveDay: '' })} />}
       <p className="muted">To store one finished project, open its menu in Project hub and choose Save to Google Drive.</p></>}
     {found && <Dialog title="Restore from Google Drive" onClose={() => setFound(null)}>{found.length ? <div className="drive-list">{found.map(f => <div key={f.id}><span><b>{f.title.replace(/\.json$/, '')}</b><small className="muted">{size(f.size)}</small></span>{f.url && <a className="btn ghost" href={f.url} target="_blank" rel="noreferrer"><ExternalLink size={15} />View in Drive</a>}<Button disabled={!!busy} onClick={() => run(f.id, async () => { const x = await openFromDrive(f); setFound(null); onOpen(x) })}>{busy === f.id ? 'Opening…' : 'Restore'}</Button></div>)}</div> : <p className="muted">Nothing saved there yet.</p>}</Dialog>}</section>
 }

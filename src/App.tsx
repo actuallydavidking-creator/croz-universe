@@ -12,6 +12,8 @@ import { reminders } from './ui/reminders'
 import Buddy from './ui/Buddy'
 import { Logo } from './ui/Logo'
 import { dailyBackup } from './store/drive'
+import { googleReady, loadGoogle } from './store/google'
+import { isHosted } from './store/backend'
 import { left } from './views/Focus'
 import { CRITTERS } from './ui/critters-data'
 import Search from './ui/Search'
@@ -57,6 +59,7 @@ export default function App() {
     addEventListener('keydown', k); addEventListener('beforeunload', leave); return () => { removeEventListener('keydown', k); removeEventListener('beforeunload', leave) }
   }, [s.phase, st.onboarded])
   useEffect(() => { if (s.phase !== 'ready' || !s.sure || !st.driveAuto) return; const t = setTimeout(() => dailyBackup().then(r => { if (r) toast(r.missing ? 'Daily backup saved to Drive, but some images could not be included' : 'Daily backup saved to Drive', r.missing ? 'bad' : 'ok') }, e => toast(`Daily backup didn’t run. ${e.message}`, 'bad')), 6000); return () => clearTimeout(t) }, [s.phase, s.sure, st.driveAuto])
+  useEffect(() => { if (st.driveAt && !isHosted() && googleReady()) loadGoogle().catch(() => {}) }, [!!st.driveAt])
   if (s.phase === 'loading') return <div className="splash" role="status"><Logo theme={st.theme} size={84} /><p>Opening your workspace</p></div>
   if (s.phase === 'unavailable') return <div className="splash"><Logo theme={st.theme} /><h1>Your saved workspace can’t be reached</h1><p>Nothing is lost. Check that you’re signed in and online, then try again. You can also work in this browser only. That is a separate workspace and won’t sync.</p><div className="row wrap"><Button kind="main" onClick={() => boot()}>Try again</Button><Button onClick={() => boot(true)}>Use this browser only</Button></div></div>
   if (!st.onboarded) return s.sure ? <><Welcome /><Floating /></> : <div className="splash" role="status"><Logo theme={st.theme} /><p>Checking for your saved work</p></div>
