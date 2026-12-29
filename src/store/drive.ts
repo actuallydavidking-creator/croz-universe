@@ -2,10 +2,10 @@ import { APP_NAME, DRIVE_FOLDER, DRIVE_SERVER } from '../config'
 import type { ID, Kind, Rec } from '../types'
 import { today } from '../lib/util'
 import { isHosted, useCap } from './backend'
-import { DriveError, gDownload, gFolder, gList, gUpload, googleReady, signIn } from './google'
+import { DriveError, gDownload, gFolder, gList, account, fresh, gUpload, googleReady, signIn } from './google'
 import { readBackup, snapshot, type Parsed } from './backup'
 import { dataUrlToBlob, imgSrc, refsIn } from './images'
-import { getState, KINDS, list, remove, saveSettings } from './store'
+import { getState, KINDS, list, remove, saveSettings, type State } from './store'
 
 /* Long-term copies in Google Drive. On claude.ai they go through the viewer's own connector, and the page never sees a
    token. On the app's own website they go straight to Google (google.ts). Every save is a new dated file. */
@@ -112,11 +112,16 @@ export const backupToDrive = () => alone(async () => {
   const r = await send(`Backup ${stamp()}.json`, records)
   saveSettings({ driveAt: at, driveDay: today() }); return r
 })
+/** On the website Google may need a click first, so a backup that can't start by itself shows up under the bell. */
+export const backupDue = (s: State) => {
+  const p = s.settings
+  return p.driveAuto && p.driveDay !== today() && (isHosted() ? s.mode === 'cloud' : !!account()) && KINDS.some(k => k !== 'settings' && k !== 'timer' && k !== 'focus' && list(s, k).some(r => r.updated > p.driveAt))
+}
+export const needsClick = () => !isHosted() && !fresh()
 /** Once a day, when the page is open and something has changed. Tried once, never repeated in the background. */
 export async function dailyBackup() {
-  const s = getState(), p = s.settings
-  if (s.mode !== 'cloud' || !p.driveAuto || p.driveDay === today() || working) return null
-  if (!KINDS.some(k => k !== 'settings' && k !== 'timer' && k !== 'focus' && list(s, k).some(r => r.updated > p.driveAt))) return null
+  const s = getState()
+  if (!backupDue(s) || working || (!isHosted() && !fresh())) return null
   saveSettings({ driveDay: today() })
   return backupToDrive()
 }

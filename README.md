@@ -20,7 +20,7 @@ Run locally, your work is saved in the browser's IndexedDB. Export a backup from
 Current work stays in the app. Settings can save full backups to Google Drive, and a project's menu can store that project there and remove it from the app.
 
 - On claude.ai it uses the owner's own Google Drive connector, named in `src/config.ts`.
-- On the website it uses Google sign-in with the `drive.file` scope, which only reaches files this app created. The client ID in `src/config.ts` is public by design. Add every address the site uses, such as a custom domain, to its authorized JavaScript origins in Google Cloud. The access token is kept in memory only.
+- On the website it uses Google sign-in with the `drive.file` scope, which only reaches files this app created. The client ID in `src/config.ts` is public by design. Add every address the site uses, such as a custom domain, to its authorized JavaScript origins in Google Cloud. The account and its access token, which lasts about an hour, are kept in that browser until the person chooses Disconnect.
 
 ## Website
 

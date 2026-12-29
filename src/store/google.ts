@@ -1,15 +1,20 @@
 import { GOOGLE_CLIENT_ID } from '../config'
 
 /* Google Drive on the app's own web address. Google's sign-in window gives a short-lived pass that can only reach
-   files this app created. The pass stays in memory: it is never stored, and closing the page forgets it. */
+   files this app created. The account and the pass, which lasts about an hour, are remembered in this browser, so a later
+   visit only needs a brief Google window that usually closes by itself. Disconnect forgets both. */
 const SCOPE = 'https://www.googleapis.com/auth/drive.file', API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files'
 export class DriveError extends Error { constructor(m: string, readonly code = '') { super(m) } }
 export const googleReady = () => !!GOOGLE_CLIENT_ID && (location.protocol === 'https:' || location.hostname === 'localhost')
 
-let token = '', until = 0, email = '', script: Promise<void> | null = null
-const subs = new Set<() => void>(), tell = () => subs.forEach(f => f())
+const KEY = 'croz-google'
+const kept = (() => { try { const k = JSON.parse(localStorage.getItem(KEY) || '{}'); return { token: String(k.token || ''), until: +k.until || 0, email: String(k.email || ''), linked: !!k.linked } } catch { return { token: '', until: 0, email: '', linked: false } } })()
+let { token, until, email, linked } = kept, script: Promise<void> | null = null
+const subs = new Set<() => void>(), tell = () => { try { linked ? localStorage.setItem(KEY, JSON.stringify({ token, until, email, linked })) : localStorage.removeItem(KEY) } catch { /* private browsing: remembered for this visit only */ } subs.forEach(f => f()) }
 export const onAccount = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
-export const account = () => token && Date.now() < until ? email || 'Google Drive' : ''
+/** The account linked on this device, whether or not its pass is still fresh. */
+export const account = () => linked ? email || 'Google Drive' : ''
+export const fresh = () => !!token && until - Date.now() > 5 * 6e4
 const g = () => (window as any).google?.accounts?.oauth2
 /** Loaded ahead of the click, because browsers block a sign-in window that opens too long after one. */
 export const loadGoogle = () => script ||= new Promise<void>((ok, no) => {
@@ -19,26 +24,26 @@ export const loadGoogle = () => script ||= new Promise<void>((ok, no) => {
 })
 /** Call this first in any action, straight from the person's click. */
 export async function signIn(): Promise<void> {
-  if (token && until - Date.now() > 5 * 6e4) return
+  if (fresh()) return
   if (!g()) await loadGoogle()
   const r = await new Promise<any>((ok, no) => g().initTokenClient({
-    client_id: GOOGLE_CLIENT_ID, scope: SCOPE, callback: ok,
+    client_id: GOOGLE_CLIENT_ID, ...(email ? { login_hint: email } : {}), scope: SCOPE, callback: ok,
     error_callback: (e: any) => no(new DriveError(e?.type === 'popup_failed_to_open' ? 'Your browser blocked Google’s sign-in window. Allow pop-ups for this site, then try again.' : 'Google sign-in was closed before it finished. Nothing was saved.')),
   }).requestAccessToken({ prompt: '' }))
   if (r.error || !r.access_token) throw new DriveError(r.error === 'access_denied' ? 'Google didn’t give access. Sign in with the account you added as a test user, then choose Continue.' : 'Google sign-in didn’t work. Try again.')
   if (!g().hasGrantedAllScopes(r, SCOPE)) throw new DriveError('Drive access wasn’t ticked on Google’s screen. Try again and tick it.')
-  token = r.access_token; until = Date.now() + (+r.expires_in || 3600) * 1000; email = ''
-  try { email = (await json('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).user?.emailAddress || '' } catch (e: any) { if (e.code === 'off') { signOut(); throw e } }
+  token = r.access_token; until = Date.now() + (+r.expires_in || 3600) * 1000; linked = true
+  try { email = (await json('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).user?.emailAddress || email } catch (e: any) { if (e.code === 'off') { signOut(); throw e } }
   tell()
 }
-export function signOut() { if (token) g()?.revoke(token, () => {}); token = ''; until = 0; email = ''; tell() }
+export function signOut() { if (token) g()?.revoke(token, () => {}); token = ''; until = 0; email = ''; linked = false; tell() }
 
 async function ask(url: string, init: RequestInit = {}, writing = false): Promise<Response> {
   let r: Response
   try { r = await fetch(url, { ...init, headers: { ...(init.headers as any), Authorization: 'Bearer ' + token } }) } catch { throw new DriveError(writing ? 'The connection dropped while saving. The file may still have been saved, so check the list before trying again.' : 'Google Drive can’t be reached. Check your connection and try again.') }
   if (r.ok) return r
   const e = (await r.json().catch(() => null))?.error, why = String(e?.errors?.[0]?.reason || e?.status || '')
-  if (r.status === 401) { token = ''; tell(); throw new DriveError('Your Google sign-in ran out. Try again to sign in.') }
+  if (r.status === 401) { token = ''; tell(); throw new DriveError('Your Google sign-in needs a quick refresh. Try again.') }
   if (/accessNotConfigured|SERVICE_DISABLED/i.test(why)) throw new DriveError('The Google Drive API isn’t turned on for this app yet. Turn it on in Google Cloud, wait a few minutes, then try again.', 'off')
   if (/storageQuota/i.test(why)) throw new DriveError('Your Google Drive is full. Free some space, then try again.')
   if (r.status === 429 || /rateLimit/i.test(why)) throw new DriveError('Too many requests to Google Drive. Wait a minute, then try again.')
