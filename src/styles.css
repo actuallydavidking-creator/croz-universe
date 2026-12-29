@@ -239,11 +239,11 @@ aside nav button{position:relative}aside nav button[aria-current]::before{conten
 .buddy.pose-angry img{animation:grump .5s ease-in-out,float 5s ease-in-out .5s infinite}.buddy.pose-crying img{animation:sob 1.6s ease-in-out infinite}.buddy.pose-joy:not(.cheer) img{animation:hop .5s ease-in-out 2,float 5s ease-in-out 1s infinite}.buddy.pose-sleepy img{animation:doze 4s ease-in-out infinite}@keyframes grump{20%,60%{transform:translateX(-4px) rotate(-1.5deg)}40%,80%{transform:translateX(4px) rotate(1.5deg)}}@keyframes sob{50%{transform:translateY(2px) scaleY(.985)}}@keyframes doze{50%{transform:rotate(-2.5deg) translateY(2px)}}
 @media(min-width:601px) and (max-width:1120px){.stats button{flex-direction:column;align-items:flex-start;gap:1px;padding:11px 14px}}
 
-/* ---------- weight does the talking: black titles and figures, light supporting lines ---------- */
-h1{font-weight:800;letter-spacing:-.03em}h2{font-weight:700;letter-spacing:-.012em}h3{font-weight:700}
-.hero h1,.welcome h1{font-weight:900;letter-spacing:-.04em}.brand{font-weight:800;letter-spacing:-.02em}
+/* ---------- weight does the talking: bold titles and figures, light supporting lines ---------- */
+h1{font-weight:700;letter-spacing:-.025em}h2{font-weight:600;letter-spacing:-.01em}h3{font-weight:600}
+.hero h1,.welcome h1{font-weight:700;letter-spacing:-.03em}.brand{font-weight:700;letter-spacing:-.02em}
 .hero p,.lede{font-weight:300}
-.stats b,.figure b,.rday header b{font-weight:800;letter-spacing:-.02em}
+.stats b,.figure b,.rday header b{font-weight:700;letter-spacing:-.02em}
 .timer-box output,.ring output{font-weight:200!important;letter-spacing:-.03em}.timer-box output.on,.ring output{font-weight:300!important}
-.btn{font-weight:600}.btn.main{font-weight:700}
+.btn{font-weight:600}.btn.main{font-weight:600}
 .hero .date{font-weight:500}
