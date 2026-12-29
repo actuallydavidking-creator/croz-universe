@@ -6,9 +6,9 @@ import { go } from './bus'
 import { index, type Hit } from './Search'
 
 /* The chat helper. It answers from the work saved here with plain rules: no outside AI service is called and nothing leaves
-   the browser. It understands everyday Indonesian and English, small typos, and doubled words such as "donut donut". */
+   the browser. (Gemini, in brain.ts, is separate and optional.) It understands everyday Indonesian and English, small typos, and doubled words such as "donut donut". */
 export interface Item { id: string; type: Hit['type']; title: string; sub: string; open: () => void }
-export interface Answer { text: string; items?: Item[]; chips?: string[]; found: boolean }
+export interface Answer { text: string; items?: Item[]; chips?: string[]; found: boolean; ai?: boolean; /** why Gemini didn't answer */ note?: string }
 
 const NOISE = new Set('ga gak nggak ngga engga enggak tidak jalan berjalan aktif active running going ongoing masih nih lg lagi bro kak min coba tolong dong deh sih ya yah nih tuh kan aja saja lah kah kok cari carikan cariin nyari carilah temukan temuin tampilkan tampilin lihat liat lihatkan kasih kasi tau tahu tunjukin yang yg ada apa apaan aku saya gue gw kamu lo lu ku mu kita di ke dari dan atau untuk buat dengan sama ini itu semua semuanya siapa mana dimana berapa gimana bagaimana apakah pernah udah sudah belum lagi mau pengen ingin bisa boleh punya tentang soal kayak kyk seperti isi isinya the a an of in on for to and or my me i is are was do does did have has any all some what which where who how find search show look please can could you about with that this there get list give tell related containing contains named called hey hi halo hai'.split(' '))
 const KINDS: [RegExp, Hit['type'], string, string][] = [[/^(tugas|task|tasks|todo|kerjaan)$/, 'Tasks', 'tugas', 'task'], [/^(project|projects|proyek|projek)$/, 'Projects', 'project', 'project'], [/^(brief|briefs)$/, 'Briefs', 'brief', 'brief'], [/^(jurnal|journal|diary)$/, 'Journal', 'jurnal', 'journal entry'], [/^(meeting|meetings|rapat)$/, 'Meetings', 'meeting', 'meeting'], [/^(asset|assets|aset|referensi|reference|references)$/, 'Assets', 'asset', 'asset'], [/^(arsip|archive|portofolio|portfolio)$/, 'Archive', 'arsip', 'archived work'], [/^(ide|idea|ideas)$/, 'Ideas', 'ide', 'idea']]
@@ -36,6 +36,9 @@ function look(s: State, words: string[], type?: Hit['type']) {
   const all = index(s).filter(h => !type || h.type === type), rank = (every: boolean) => all.map(h => ({ h, n: score(h, every) })).filter(x => x.n).sort((a, b) => b.n - a.n || b.h.at - a.h.at).map(x => x.h)
   const exact = rank(true); return exact.length ? { hits: exact, exact: true } : { hits: words.length > 1 ? rank(false) : [], exact: false }
 }
+
+/** Records that fit a question, for Gemini to read more of. */
+export const related = (s: State, raw: string) => { const w = [...new Set(plain(raw).split(' ').filter(x => x && !NOISE.has(x)).map(stem))].slice(0, 8); return w.length ? look(s, w).hits : [] }
 
 export function answer(s: State, raw: string, name: string): Answer {
   const q = plain(raw), words = q.split(' '), has = (r: RegExp) => r.test(q)

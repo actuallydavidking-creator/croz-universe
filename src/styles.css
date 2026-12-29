@@ -273,3 +273,4 @@ body:has(.chat.open) .mascot{visibility:hidden}.msg:has(.finds) .face{align-self
 @media(max-width:600px){.chat{right:14px;bottom:14px}.chat-in{height:min(500px,calc(100dvh - 270px))}.chat.open .fab{visibility:hidden}.chat.open .chat-box{bottom:0}.party{bottom:84px;right:14px}}
 @media(max-height:640px){.chat-in{height:calc(100dvh - 190px);min-height:240px}.perch .camel{scale:.6;transform-origin:50% 100%}}
 @media print{.chat{display:none}}
+.msg p{white-space:pre-wrap}.msg .why{color:var(--warn);padding-inline-start:4px}.msg .by{color:var(--muted);padding-inline-start:4px;margin-top:-3px}.ai-switch{display:flex;align-items:center;gap:5px;border-radius:99px;padding:5px 11px;font-size:13px;font-weight:600;color:var(--muted);border:1px solid color-mix(in oklab,var(--ink),transparent 75%)}.ai-switch[aria-pressed=true]{background:#a83232;border-color:#a83232;color:#fff}.perch.wave~.chat-in .ai-switch{margin-inline-end:96px}
