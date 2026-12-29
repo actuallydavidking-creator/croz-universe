@@ -1,0 +1,29 @@
+import { useState } from 'react'
+import PaletteTools from '../ui/PaletteTools'
+import { Pipette, ExternalLink, Folder, LayoutGrid, List, MoreHorizontal, Pencil, Plus, Star, Trash2, Unlink } from 'lucide-react'
+import { ASSET_CATEGORIES, type Asset } from '../types'
+import { list, patch, useStore } from '../store/store'
+import { cx, inkOn, isHex, plural, safeUrl, toKey } from '../lib/util'
+import { Button, Chip, Empty, IconBtn, Img, Item, Menu, SearchBox, Segment, Select, Tags, useDate } from '../ui/kit'
+import { askDelete, duplicate, edit } from '../ui/forms'
+import { setBus } from '../ui/bus'
+import { imgSrc } from '../store/images'
+
+const Thumb = ({ a }: { a: Asset }) => a.image ? <Img src={a.image} alt={a.title} /> : a.colors.some(isHex) ? <div className="pal-thumb">{a.colors.filter(isHex).map((c, i) => <i key={i} style={{ background: c, color: inkOn(c) }}>{c}</i>)}</div> : <div className="no-thumb">{a.category}</div>
+export function AssetCard({ a, onUnlink }: { a: Asset; onUnlink?: () => void }) {
+  const s = useStore(), d = useDate()
+  return <article className="acard"><button className="open" aria-label={`View ${a.title}`} onClick={() => a.image ? setBus({ lightbox: { images: [{ src: imgSrc(a.image), title: a.title }], at: 0 } }) : edit('asset', a)}><Thumb a={a} /></button>
+    <button className="fav" aria-pressed={a.favorite} aria-label={a.favorite ? 'Remove from favourites' : 'Add to favourites'} onClick={() => patch('asset', a.id, { favorite: !a.favorite })}><Star size={16} fill={a.favorite ? 'currentColor' : 'none'} /></button>
+    <div className="acap"><div className="row"><button className="tt" onClick={() => edit('asset', a)}>{a.title}</button><Menu button={b => <IconBtn label="Asset actions" {...b}><MoreHorizontal size={16} /></IconBtn>}><Item icon={<Pencil size={15} />} onClick={() => edit('asset', a)}>Edit</Item><Item onClick={() => duplicate('asset', a.id)}>Duplicate</Item>{onUnlink && <Item icon={<Unlink size={15} />} onClick={onUnlink}>Unlink from project</Item>}<hr /><Item danger icon={<Trash2 size={15} />} onClick={() => askDelete('asset', a.id)}>Delete</Item></Menu></div>
+      {a.description && <p>{a.description}</p>}<Tags items={a.tags} /><footer><small>{a.category}, {d(toKey(new Date(a.created)))}</small>{!onUnlink && <Chip p={s.data.project[a.projectId]} />}{safeUrl(a.url) && <a href={a.url} target="_blank" rel="noreferrer">Source<ExternalLink size={13} /></a>}</footer></div></article>
+}
+export default function Assets() {
+  const s = useStore(), [q, setQ] = useState(''), [cat, setCat] = useState(''), [tag, setTag] = useState(''), [proj, setProj] = useState(''), [col, setCol] = useState(''), [tools, setTools] = useState(false), [view, setView] = useState<'Grid' | 'List'>('Grid')
+  const all = list(s, 'asset'), cols = list(s, 'collection').sort((a, b) => a.name.localeCompare(b.name)), cur = s.data.collection[col]
+  const show = all.filter(a => (!cat || a.category === cat) && (!tag || a.tags.includes(tag)) && (!proj || a.projectId === proj) && (!col || (col === 'fav' ? a.favorite : a.collectionId === col)) && [a.title, a.description, a.notes, ...a.tags].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.created - a.created)
+  const add = () => edit('asset', { collectionId: cur ? col : '', category: cat || 'Inspiration', projectId: proj })
+  return <div className="page"><header className="page-head"><h1>Asset library</h1><Segment label="View" value={view} onChange={setView} options={[{ v: 'Grid', l: <><LayoutGrid size={15} />Grid</> }, { v: 'List', l: <><List size={15} />List</> }]} /><Button icon={<Pipette size={16} />} onClick={() => setTools(true)}>Palette tools</Button><Button kind="main" icon={<Plus size={17} />} onClick={add}>Add asset</Button></header>{tools && <PaletteTools start={[]} useLabel="Save as palette" onClose={() => setTools(false)} onUse={colors => edit('asset', { category: 'Color Palettes', colors, title: 'New palette', collectionId: cur ? col : '' })} />}
+    <div className="folders"><button aria-pressed={!col} onClick={() => setCol('')}>All assets <small>{all.length}</small></button><button aria-pressed={col === 'fav'} onClick={() => setCol('fav')}><Star size={15} />Favourites <small>{all.filter(a => a.favorite).length}</small></button>{cols.map(c => <button key={c.id} aria-pressed={col === c.id} onClick={() => setCol(c.id)}><Folder size={15} />{c.name} <small>{all.filter(a => a.collectionId === c.id).length}</small></button>)}<Button kind="ghost" icon={<Plus size={15} />} onClick={() => edit('collection', {}, c => setCol(c.id))}>New collection</Button>{cur && <><IconBtn label="Rename collection" onClick={() => edit('collection', cur)}><Pencil size={15} /></IconBtn><IconBtn label="Delete collection" onClick={() => askDelete('collection', col, () => setCol(''))}><Trash2 size={15} /></IconBtn></>}</div>
+    <div className="filters"><SearchBox value={q} onChange={setQ} label="Search assets" /><Select label="Category" value={cat} onChange={setCat} all="All categories" options={ASSET_CATEGORIES} /><Select label="Tag" value={tag} onChange={setTag} all="Any tag" options={[...new Set(all.flatMap(a => a.tags))].sort()} /><Select label="Project" value={proj} onChange={setProj} all="All projects" options={list(s, 'project').map(p => [p.id, p.name])} /></div>
+    {show.length ? <div className={cx(view === 'Grid' ? 'agrid' : 'alist')}>{show.map(a => <AssetCard key={a.id} a={a} />)}</div> : all.length ? <Empty title={cur ? `${cur.name} is empty` : 'No matches'} text={cur ? 'Add an asset, or set this collection on one you already have.' : `None of your ${plural(all.length, 'asset')} fit these filters.`} critter="fanwick" /> : <Empty title="Collect what inspires you" text="Save images, palettes, type specimens and links, then sort them into collections." critter="fanwick"><Button kind="main" onClick={add}>Add asset</Button></Empty>}</div>
+}
