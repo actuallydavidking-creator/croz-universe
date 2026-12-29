@@ -29,3 +29,9 @@ Every push to `main` builds the app onto the `gh-pages` branch, which GitHub Pag
 ## Sync
 
 On the website, connecting Google Drive also turns on sync (`src/store/sync.ts`). Each browser writes one `Sync <id>.json` file and reads the others, so devices never overwrite each other's file. Records are merged one by one: the newest edit wins, and a deletion only beats versions that existed when it was made. Running timers stay on their own device.
+
+Sync files, backups and shared image copies live in `CroZ Universe / _Data aplikasi (jangan dihapus)`. Next to it, `src/store/mirror.ts` keeps a readable folder per project (`Assets`, `Hasil Design`, and `Revisi` or `Brief` when needed). It works one way, from the app to Drive. Deleting something in the app moves its copy to Drive's trash. A project saved to Drive and then removed from the app keeps its folder.
+
+## Mascot
+
+`src/ui/moods.ts` picks the mascot's expression from the day's tasks, projects and meetings.

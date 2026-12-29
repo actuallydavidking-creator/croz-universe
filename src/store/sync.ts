@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { DRIVE_FOLDER } from '../config'
 import { DEFAULTS, type Kind, type Rec } from '../types'
 import { uid } from '../lib/util'
 import { isHosted } from './backend'
-import { account, DriveError, fresh, gDownload, gFolder, gList, googleReady, gSyncFiles, gUpload, onAccount, signIn } from './google'
+import { account, DriveError, fresh, gDownload, gHome, gList, googleReady, gSyncFiles, gUpload, onAccount, signIn } from './google'
 import { EXT, imageName, lift, refData } from './drive'
 import { refsIn } from './images'
+import { mirror } from './mirror'
 import { applyRemote, getState, isDirty, keepSync, KINDS, normalize, reread, subscribe, whenSaved } from './store'
 
 /* Automatic sync through Google Drive, on the app's own website.
@@ -13,7 +13,7 @@ import { applyRemote, getState, isDirty, keepSync, KINDS, normalize, reread, sub
    newest edit wins, and a deletion only beats versions that existed when it was made. No browser can overwrite another's file,
    so two devices saving at the same moment lose nothing. */
 export type SyncState = 'off' | 'syncing' | 'synced' | 'pending' | 'click' | 'offline' | 'error'
-interface Kept { folder: string; device: string; file: string; seen: Record<string, number>; tombs: Record<string, number>; sig: string }
+interface Kept { folder: string; device: string; file: string; seen: Record<string, number>; tombs: Record<string, number>; sig: string; mir?: string }
 interface Doc { records: Record<string, any>; tombs: Record<string, number> }
 
 let status: { state: SyncState; at: number; msg: string } = { state: 'off', at: 0, msg: '' }
@@ -58,11 +58,13 @@ async function lower(x: any): Promise<any> {
   return x
 }
 
+async function lifting(r: Rec) { let l = lifted.get(r); if (!l) { const images = new Map<string, Blob>(); l = { rec: await lift(r, images), images }; lifted.set(r, l) } return l }
+
 async function run() {
-  dir ||= await gFolder(DRIVE_FOLDER)
+  const { root, data } = await gHome(); dir = data
   // records and what was last synced are read in one go, so another tab's work is never mistaken for a deletion
-  const raw = await reread() as Kept | undefined, first = !raw || raw.folder !== dir
-  const st: Kept = first ? { folder: dir, device: uid(), file: '', seen: {}, tombs: {}, sig: '' } : structuredClone(raw!)
+  const raw = await reread() as Kept | undefined, first = !raw || (raw.folder !== dir && raw.folder !== root)
+  const st: Kept = first ? { folder: dir, device: uid(), file: '', seen: {}, tombs: {}, sig: '' } : { ...structuredClone(raw!), folder: dir }
   let mine = locals()
   for (const [k, at] of Object.entries(st.seen)) if (!mine.has(k) && !isDirty(k) && k !== 'settings.settings') st.tombs[k] = Math.max(st.tombs[k] || 0, at + 1)
 
@@ -91,7 +93,7 @@ async function run() {
   if (sig !== st.sig || !st.file) {
     const records: Record<string, any> = {}
     for (const [k, r] of mine) {
-      let l = lifted.get(r); if (!l) { const images = new Map<string, Blob>(); l = { rec: await lift(r, images), images }; lifted.set(r, l) }
+      const l = await lifting(r)
       records[k] = l.rec
       for (const [ref, b] of l.images) { const have = await imagesIn(), name = imageName(ref); if (EXT[b.type] && ![...have].some(n => n.startsWith(name))) { const f = name + EXT[b.type]; have.add(f + '|' + (await gUpload(dir, f, b)).id) } }
     }
@@ -105,6 +107,7 @@ async function run() {
   const seen: Record<string, number> = {}
   for (const [k, r] of mine) if (!isDirty(k)) seen[k] = r.updated; else if (st.seen[k]) seen[k] = st.seen[k]
   st.seen = seen; await keepSync(st); last = stamp(mine)
+  const mir = await mirror(root, st.tombs, lifting, st.mir); if (mir !== st.mir) { st.mir = mir; await keepSync(st) }
   return best.size
 }
 

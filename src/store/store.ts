@@ -30,7 +30,7 @@ export function normalize<K extends Kind>(kind: K, id: ID, raw: any): Kinds[K] {
     const v = raw?.[k]
     out[k] = Array.isArray(d) ? (Array.isArray(v) ? v : [...d]) : typeof v === typeof d && !(typeof v === 'number' && !isFinite(v)) ? v : d
   }
-  const strings = { task: ['tags'], project: ['tags'], brief: ['palette', 'images'], template: ['palette'], asset: ['tags', 'colors'], journal: ['taskIds'], work: ['images', 'tools', 'tags'], meeting: ['participants'], idea: ['tags'], settings: ['dismissed', 'unlocked'] } as Record<string, string[]>
+  const strings = { task: ['tags'], project: ['tags'], brief: ['palette', 'images'], template: ['palette'], asset: ['tags', 'colors'], journal: ['taskIds'], work: ['images', 'tools', 'tags'], meeting: ['participants'], idea: ['tags'], settings: ['dismissed', 'unlocked', 'kept'] } as Record<string, string[]>
   for (const k of strings[kind] || []) out[k] = out[k].filter((x: unknown) => typeof x === 'string')
   const rows = { task: ['checklist'], project: ['deliverables', 'gallery', 'revisions', 'feedback', 'handoff'], brief: ['links', 'custom', 'revisions', 'handoff'], template: ['custom'], skill: ['history', 'milestones'], meeting: ['actions'], settings: ['widgets'] } as Record<string, string[]>
   for (const k of rows[kind] || []) out[k] = out[k].filter((x: any) => x && typeof x === 'object').map((x: any) => ({ ...x, id: String(x.id || uid()) }))

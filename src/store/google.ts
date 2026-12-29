@@ -1,4 +1,4 @@
-import { GOOGLE_CLIENT_ID } from '../config'
+import { DATA_FOLDER, DRIVE_FOLDER, GOOGLE_CLIENT_ID } from '../config'
 
 /* Google Drive on the app's own web address. Google's sign-in window gives a short-lived pass that can only reach
    files this app created. The account and the pass, which lasts about an hour, are remembered in this browser, so a later
@@ -36,7 +36,7 @@ export async function signIn(): Promise<void> {
   try { email = (await json('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).user?.emailAddress || email } catch (e: any) { if (e.code === 'off') { signOut(); throw e } }
   tell()
 }
-export function signOut() { if (token) g()?.revoke(token, () => {}); token = ''; until = 0; email = ''; linked = false; tell() }
+export function signOut() { if (token) g()?.revoke(token, () => {}); token = ''; until = 0; email = ''; linked = false; home = null; tell() }
 
 async function ask(url: string, init: RequestInit = {}, writing = false): Promise<Response> {
   let r: Response
@@ -52,10 +52,31 @@ async function ask(url: string, init: RequestInit = {}, writing = false): Promis
 const json = async (url: string, init?: RequestInit, writing?: boolean): Promise<any> => (await ask(url, init, writing)).json()
 const query = (o: Record<string, string>) => '?' + new URLSearchParams(o)
 
-export async function gFolder(name: string): Promise<string> {
-  const r = await json(API + query({ q: `name = '${name}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`, fields: 'files(id)', orderBy: 'createdTime', pageSize: '1' }))
-  return r.files?.[0]?.id || (await json(API + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' }) }, true)).id
+const TAG = 'croz', FOLDER = 'application/vnd.google-apps.folder'
+async function gFolder(name: string, inside = ''): Promise<string> {
+  const r = await json(API + query({ q: `name = '${name}' and mimeType = '${FOLDER}' and trashed = false and not appProperties has { key = '${TAG}' and value = '1' }${inside ? ` and '${inside}' in parents` : ''}`, fields: 'files(id)', orderBy: 'createdTime', pageSize: '1' }))
+  return r.files?.[0]?.id || (await json(API + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: FOLDER, ...(inside ? { parents: [inside] } : {}) }) }, true)).id
 }
+let home: Promise<{ root: string; data: string }> | null = null
+/** The app's folder, and the folder inside it for sync files, backups and shared images. Files from before that split are moved in. */
+export const gHome = () => home ||= (async () => {
+  const root = await gFolder(DRIVE_FOLDER), data = await gFolder(DATA_FOLDER, root); let page: string | undefined; const old: string[] = []
+  do { const r = await gList(root, page); for (const f of r.files) if (/^(Sync [\w-]+\.json|image-[\w-]+\.\w+|(Backup|Project) .*\.json)$/.test(f.name)) old.push(f.id); page = r.next } while (page)
+  for (const id of old) await gPatch(id, {}, data, root)
+  return { root, data }
+})().catch(e => { home = null; throw e })
+
+export interface Mirrored { id: string; name: string; parent: string; key: string; project: string; hash: string; at: string }
+/** Everything in the readable folders, recognised by a private label rather than by name. */
+export async function gMirror(): Promise<Mirrored[]> {
+  const out: Mirrored[] = []; let page: string | undefined
+  do { const r = await json(API + query({ q: `appProperties has { key = '${TAG}' and value = '1' } and trashed = false`, fields: 'nextPageToken,files(id,name,parents,createdTime,appProperties)', pageSize: '500', ...(page ? { pageToken: page } : {}) })); for (const f of r.files || []) out.push({ id: f.id, name: f.name, parent: f.parents?.[0] || '', key: f.appProperties?.k || '', project: f.appProperties?.p || '', hash: f.appProperties?.h || '', at: f.createdTime || '' }); page = r.nextPageToken } while (page)
+  return out.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
+}
+export const label = (k: string, p: string, h = '') => ({ [TAG]: '1', k, p, h })
+export const gMkdir = async (name: string, inside: string, appProperties: object): Promise<string> => (await json(API + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: FOLDER, parents: [inside], appProperties }) }, true)).id
+/** Renames, relabels, moves or (with trashed) puts something in Drive's trash, where it stays for 30 days. */
+export const gPatch = async (id: string, change: object, to = '', from = '') => { await json(`${API}/${encodeURIComponent(id)}${query({ fields: 'id', ...(to && to !== from ? { addParents: to, ...(from ? { removeParents: from } : {}) } : {}) })}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change) }, true) }
 export async function gList(dir: string, page?: string): Promise<{ files: any[]; next?: string }> {
   const r = await json(API + query({ q: `'${dir}' in parents and trashed = false`, fields: 'nextPageToken,files(id,name,size,createdTime,webViewLink)', orderBy: 'createdTime desc', pageSize: '200', ...(page ? { pageToken: page } : {}) }))
   return { files: r.files || [], next: r.nextPageToken }
@@ -67,8 +88,8 @@ export async function gSyncFiles(dir: string): Promise<{ id: string; sum: string
   return out
 }
 /** With `over`, replaces the contents of that file. */
-export async function gUpload(dir: string, name: string, b: Blob, over?: string): Promise<{ id: string; size: number }> {
-  const start = await ask(`${UP}${over ? '/' + encodeURIComponent(over) : ''}?uploadType=resumable&fields=id,size`, { method: over ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': b.type }, body: JSON.stringify(over ? {} : { name, parents: [dir], mimeType: b.type }) })
+export async function gUpload(dir: string, name: string, b: Blob, over?: string, meta: object = {}): Promise<{ id: string; size: number }> {
+  const start = await ask(`${UP}${over ? '/' + encodeURIComponent(over) : ''}?uploadType=resumable&fields=id,size`, { method: over ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': b.type }, body: JSON.stringify(over ? meta : { name, parents: [dir], mimeType: b.type, ...meta }) })
   const to = start.headers.get('Location'); if (!to?.startsWith('https://www.googleapis.com/')) throw new DriveError('Google Drive didn’t accept the file. Try again.')
   const r = await json(to, { method: 'PUT', body: b }, true); return { id: r.id, size: +r.size }
 }

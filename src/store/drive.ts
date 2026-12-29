@@ -1,8 +1,8 @@
-import { APP_NAME, DRIVE_FOLDER, DRIVE_SERVER } from '../config'
+import { APP_NAME, DATA_FOLDER, DRIVE_FOLDER, DRIVE_SERVER } from '../config'
 import type { ID, Kind, Rec } from '../types'
 import { today } from '../lib/util'
 import { isHosted, useCap } from './backend'
-import { DriveError, gDownload, gFolder, gList, account, fresh, gUpload, googleReady, signIn } from './google'
+import { DriveError, gDownload, gHome, gList, account, fresh, gUpload, googleReady, signIn } from './google'
 import { readBackup, snapshot, type Parsed } from './backup'
 import { dataUrlToBlob, imgSrc, refsIn } from './images'
 import { getState, KINDS, list, remove, saveSettings, type State } from './store'
@@ -34,7 +34,7 @@ async function call(tool: string, input: unknown, writing = false): Promise<any>
 }
 /** Only ever looks in the folder made for this app, so a wrong account is noticed instead of written to. */
 async function folder(): Promise<string> {
-  if (!isHosted()) return gFolder(DRIVE_FOLDER)
+  if (!isHosted()) return (await gHome()).data
   const r = await call('search_files', { query: `title = '${DRIVE_FOLDER}' and mimeType = 'application/vnd.google-apps.folder' and owner = 'me'`, excludeContentSnippets: true, pageSize: 10 })
   const f = (r.payload?.files || []).filter((x: any) => x.title === DRIVE_FOLDER && !x.trashed)
   if (!f.length) throw new DriveError(`There’s no “${DRIVE_FOLDER}” folder in this Google Drive, so nothing was saved. Check that the right account is connected, or create that folder in My Drive.`)
@@ -145,7 +145,7 @@ export function freeProject(id: ID, saved: Rec[]) {
   const s = getState(), now = [s.data.project[id], ...list(s, 'task').filter(t => t.projectId === id), ...list(s, 'brief').filter(b => b.projectId === id)]
   if (now.some(r => !r || !saved.some(x => x.id === r.id && x.updated === r.updated))) return false
   for (const b of list(s, 'brief').filter(b => b.projectId === id)) remove('brief', b.id)
-  remove('project', id, true); return true
+  remove('project', id, true); saveSettings({ kept: [...new Set([...getState().settings.kept, id])] }); return true
 }
 
 export async function driveList() { await ready(); return (await files(await folder())).filter(f => /^(Backup|Project) .*\.json$/.test(f.title)) }
@@ -167,4 +167,4 @@ function keepNewer(x: { kind: Kind; rec: Rec }) {
   if (x.kind === 'meeting') rec.actions = cur.actions.map((a: any) => a.taskId ? a : { ...a, taskId: old.actions.find((o: any) => o.id === a.id)?.taskId || '' })
   return { kind: x.kind, rec }
 }
-export const DRIVE_NOTE = () => !isHosted() ? `Copies go to a “${DRIVE_FOLDER}” folder in your Google Drive, along with small “Sync” files that keep your devices in step. Leave those there. ${APP_NAME} can only see files it created there, and never deletes them.` : `Copies go to the “${DRIVE_FOLDER}” folder in the Google Drive connected as “${DRIVE_SERVER}”. ${APP_NAME} never deletes anything there.`
+export const DRIVE_NOTE = () => !isHosted() ? `Copies go to a “${DRIVE_FOLDER}” folder in your Google Drive. Each project gets its own folder with its assets and designs, and deleting something here moves it to Drive’s trash, where you can restore it for 30 days. Leave the “${DATA_FOLDER}” folder alone. ${APP_NAME} can only see files it created.` : `Copies go to the “${DRIVE_FOLDER}” folder in the Google Drive connected as “${DRIVE_SERVER}”. ${APP_NAME} never deletes anything there.`

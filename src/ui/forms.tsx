@@ -1,3 +1,5 @@
+import { account } from '../store/google'
+import { isHosted } from '../store/backend'
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { Trash2, Copy, Play, Square, X, Plus } from 'lucide-react'
 import { ASSET_CATEGORIES, CATEGORIES, DEFAULTS, IDEA_TYPES, PRIORITIES, PROJECT_COLORS, PROJECT_STATUSES, STATUSES, type ID, type Kind, type Kinds, type Task } from '../types'
@@ -34,12 +36,14 @@ export const FIELDS: Record<FormKind, FieldDef[]> = {
 
 const recName = (r: any): string => r?.title || r?.name || r?.text?.slice(0, 60) || 'this entry'
 /** Asks first, then deletes. Resolves true if the item was deleted. */
+const driveCopy = (kind: Kind, r: any) => !isHosted() && !!account() && (kind === 'project' || (kind === 'asset' && r.image.startsWith('data:')) || (kind === 'brief' && r.images.length > 0))
 export async function askDelete(kind: Kind, id: ID, after?: () => void) {
   const s = getState(), r = s.data[kind][id] as any; if (!r) return false
   const linked = kind === 'project' ? list(s, 'task').filter(t => t.projectId === id).length : 0
   const named = recName(r) === 'this entry' ? 'this entry' : `“${recName(r)}”`
   const text = kind === 'project' ? 'Its briefs, references, meetings, journal entries and time are kept but no longer linked to it. Its gallery and revisions are deleted.' : kind === 'collection' ? 'The assets inside are kept.' : 'This can’t be undone.'
-  const a = await confirm({ title: `Delete ${named}?`, text, action: 'Delete', danger: true, option: linked ? `Also delete its ${plural(linked, 'task')}` : undefined })
+  const drive = driveCopy(kind, r) ? ' Its copy in Google Drive moves to Drive’s trash, where you can restore it for 30 days.' : ''
+  const a = await confirm({ title: `Delete ${named}?`, text: text + drive, action: 'Delete', danger: true, option: linked ? `Also delete its ${plural(linked, 'task')}` : undefined })
   if (!a.ok) return false
   remove(kind, id, a.option); toast('Deleted'); after?.(); return true
 }

@@ -8,11 +8,11 @@ import { edit, toggleTask } from '../ui/forms'
 import { Bars, Rows } from '../ui/charts'
 import { reminders } from '../ui/reminders'
 import Buddy, { buddyName } from '../ui/Buddy'
+import { feelings } from '../ui/moods'
 import Internship from './Internship'
 import { go } from '../ui/bus'
 
 const LINES: Record<string, string[]> = {
-  mascot: ['Ready when you are. What are we making?', 'Pick the smallest task first. Momentum does the rest.', 'Looking good. One more pass and it’s there.', 'Remember to write down what you learned today.'],
   blot: ['Small marks add up. Pick one and start.', 'First drafts are allowed to be messy.', 'Shall we make something today?'],
   smudge: ['Wrong turns rub right out. Try the odd idea.', 'Take a breath, then take another pass.', 'Did you drink some water?'],
   nibbin: ['Steady lines come from slow hands.', 'Write down what you learned while it’s fresh.', 'One clean stroke at a time.'],
@@ -24,7 +24,7 @@ export function mascotLine(s: ReturnType<typeof useStore>, n: number) {
   const r = reminders(s), late = r.filter(x => x.key[0] === 'o').length, now = r.filter(x => x.key[0] === 'd')
   const doneToday = list(s, 'task').filter(t => t.completedAt === today()).length
   const ctx = [late && `${plural(late, 'task')} slipped past the date. Shall we rescue one?`, now[0] && `“${now[0].text}” is due today. You’ve got this.`, doneToday && `${plural(doneToday, 'task')} done today. I did a little dance.`].filter(Boolean) as string[]
-  const all = [...ctx, ...(LINES[s.settings.buddy] || LINES.mascot)]
+  const all = [...ctx, ...(LINES[s.settings.buddy] || LINES.blot)]
   return all[n % all.length]
 }
 
@@ -99,9 +99,9 @@ export default function Overview() {
   const due = tasks.filter(t => !isDone(t) && t.due === t0).length, late = tasks.filter(isOverdue).length
   const move = (i: number, by: number) => { const w = [...st.widgets]; [w[i], w[i + by]] = [w[i + by], w[i]]; saveSettings({ widgets: w }) }
   const flip = (id: string) => saveSettings({ widgets: st.widgets.map(w => w.id === id ? { ...w, on: !w.on } : w) })
-  const play = st.companionOn, who = buddyName(st)
+  const play = st.companionOn, who = buddyName(st), fs = st.buddy === 'mascot' ? feelings(s) : null, feel = fs?.[n % fs.length]
   return <div className="page overview"><div className="hero"><div><p className="date">{dayName(t0)}, {fmt(t0, st.dateFormat)}</p><h1>{hello}{st.name ? `, ${st.name.split(' ')[0]}` : ''}</h1><p className="lede">{late || due ? <>{due ? `${plural(due, 'task')} due today` : 'Nothing due today'}{late ? `, ${late} overdue` : ''}.</> : tasks.some(t => !isDone(t)) ? 'You’re on schedule. Nothing is due today.' : 'Your desk is clear. Add a task to get going.'}</p></div>
-    {play && <button className="mascot" onClick={() => setN(n + 1)} aria-label={`${who}. Hear another message`}><span className="bubble" aria-live="polite">{mascotLine(s, n)}</span><Buddy id={st.buddy} image={st.buddyImage} size={168} key={n} /></button>}</div>
+    {play && <button className="mascot" onClick={() => setN(n + 1)} aria-label={`${who}. Hear another message`}><span className="bubble" aria-live="polite">{feel ? feel[1] : mascotLine(s, n)}</span><Buddy pose={feel?.[0]} id={st.buddy} image={st.buddyImage} size={168} key={n} /></button>}</div>
     <nav className="stats" aria-label="Summary">{([['Active projects', list(s, 'project').filter(p => !p.archived && ['Active', 'In Review'].includes(p.status)).length, 'projects'], ['Pending tasks', tasks.filter(t => !isDone(t)).length, 'tasks-open'], ['Due today', due, 'tasks-today'], ['Overdue', late, 'tasks-overdue'], ['Completed', tasks.filter(isDone).length, 'tasks-done']] as [string, number, string][]).map(([l, v, to]) => <button key={l} className={l === 'Overdue' && v ? 'late' : ''} onClick={() => go(to)}><b><Count v={v} /></b><span>{l}</span></button>)}</nav>
     <Ruler />
     <div className="row"><span className="grow" /><Button kind="ghost" icon={custom ? <Check size={16} /> : <SlidersHorizontal size={16} />} onClick={() => setCustom(!custom)}>{custom ? 'Done arranging' : 'Arrange widgets'}</Button></div>
